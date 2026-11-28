@@ -904,7 +904,7 @@ function stepMine(e, dt, mx, my) {
   e.vx = (e.x - px) / dt; e.vy = (e.y - py) / dt; e.tx = e.x; e.ty = e.y;
   e.cd -= dt; e.inv -= dt; e.rv -= dt; e.slow -= dt; e.scd = (e.scd || 0) - dt; e.guard = (e.guard || 0) - dt; e.dash = (e.dash || 0) - dt;
   if (e.ammo < 3) e.ammo = Math.min(3, e.ammo + dt / h.reload);
-  if (!e.q && NOW - e.lastHit > 5 && e.hp < h.hp) e.hp = Math.min(h.hp, e.hp + 4 * dt);
+  if (!e.q && !cfg.quest && NOW - e.lastHit > 5 && e.hp < h.hp) e.hp = Math.min(h.hp, e.hp + 4 * dt);
   while (e.sh.length && NOW - e.sh[0].t > .9) e.sh.shift();
 }
 function autoAim(e) { const h = HERO[e.hero], t = nearestFoe(e, h.range * 1.15); if (t) { const d = Math.hypot(t.x - e.x, t.y - e.y), lead = d / h.psp * .7; return Math.atan2(t.y + t.vy * lead - e.y, t.x + t.vx * lead - e.x); } return e.moving ? Math.atan2(e.vy, e.vx) : (e.face > 0 ? 0 : Math.PI); }
@@ -990,8 +990,9 @@ function fxStep(dt) {
 }
 
 /* ================= quest: twenty rooms in one connected world ================= */
-const QN = 20, RW = 17, RH = 13, GAP = 4, QCOLS = 5;
-const QW = { rooms: [], gates: [], roomOf: null, traps: [], cry: [], br: null };
+const QN = 20, RW = 17, RH = 13;
+const QW = { rooms: [], gates: [], roomOf: null, traps: [], cry: [], br: null, heal: [], hubs: [], start: null };
+const HEAL = { R: 66, rate: .1, calm: 1.5 };
 const TRAP = { period: 3, warn: 1.55, up: 2.2 };
 const QS = { cg: false, check: 0, act: -1, cl: 0, t: 0, deaths: 0, done: false, ban: null, boss: null, synced: false, hpx: 1 };
 const BOSS = [
@@ -1003,29 +1004,40 @@ const BOSS = [
 let QID = 0;
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function buildQuest(seed) {
-  const rnd = mulberry(seed), W = QCOLS * RW + (QCOLS - 1) * GAP, Hh = 4 * RH + 3 * GAP;
+  // Four island clusters. Each has a hub island in the middle, the boss's ground, and four rooms hung off it by rope bridges:
+  // some straight off the hub, some tucked behind another room. A portal on the hub leads to the next cluster.
+  const rnd = mulberry(seed), BW = 3 * RW + 12, BH = 3 * RH + 10, W = 2 * BW + 10, Hh = 2 * BH + 10;
   const g = Array.from({ length: Hh }, () => Array(W).fill(' '));
-  QW.rooms = []; QW.gates = []; const brs = [];
-  for (let i = 0; i < QN; i++) {
-    const row = Math.floor(i / QCOLS), k = i % QCOLS, col = row % 2 ? QCOLS - 1 - k : k, x0 = col * (RW + GAP), y0 = row * (RH + GAP);
-    QW.rooms.push({ i, row, col, x0, y0, c0: x0 + 1, r0: y0 + 1, c1: x0 + RW - 2, r1: y0 + RH - 2, cx: (x0 + RW / 2) * T, cy: (y0 + RH / 2) * T, ex: (x0 + 3) * T, ey: (y0 + RH / 2) * T, state: 0 });
-    for (let r = y0; r < y0 + RH; r++) for (let c = x0; c < x0 + RW; c++) g[r][c] = (r === y0 || r === y0 + RH - 1 || c === x0 || c === x0 + RW - 1) ? '#' : '.';
+  QW.rooms = Array(QN); QW.gates = Array.from({ length: QN - 1 }, () => []); QW.hubs = []; const brs = [], doors = [], lanes = [];
+  const mk = (i, x0, y0) => { const R = { i, row: 0, col: 0, x0, y0, c0: x0 + 1, r0: y0 + 1, c1: x0 + RW - 2, r1: y0 + RH - 2, cx: (x0 + RW / 2) * T, cy: (y0 + RH / 2) * T, state: 0 }; R.ex = R.cx - 4 * T; R.ey = R.cy; R.gx = R.cx; R.gy = R.cy; QW.rooms[i] = R;
+    for (let r = y0; r < y0 + RH; r++) for (let c = x0; c < x0 + RW; c++) g[r][c] = (r === y0 || r === y0 + RH - 1 || c === x0 || c === x0 + RW - 1) ? '#' : '.'; return R; };
+  const link = (A, B, gate) => { // bridge from A to B; B's doorway is the gate when there is one. Returns the spot just outside it.
+    if (A.y0 === B.y0) { const dir = B.x0 > A.x0 ? 1 : -1, rm = A.y0 + (RH >> 1), cs = dir > 0 ? A.x0 + RW - 1 : A.x0, ce = dir > 0 ? B.x0 : B.x0 + RW - 1;
+      for (let x = Math.min(cs, ce); x <= Math.max(cs, ce); x++) for (let d = -1; d <= 1; d++) { const r = rm + d; if (g[r][x] === ' ') { g[r][x] = '='; brs.push([x, r, 1]); } else g[r][x] = '.'; }
+      for (let d = -1; d <= 1; d++) { doors.push(cs + (rm + d) * W, ce + (rm + d) * W); lanes.push([ce + dir, rm + d], [ce + dir * 2, rm + d], [cs - dir, rm + d], [cs - dir * 2, rm + d]); if (gate) { g[rm + d][ce] = 'G'; gate.push([ce, rm + d]); } }
+      B.ex = (ce + dir * 2 + .5) * T; B.ey = (rm + .5) * T; return [(ce - dir + .5) * T, (rm + .5) * T]; }
+    const dir = B.y0 > A.y0 ? 1 : -1, cm = A.x0 + (RW >> 1), rs = dir > 0 ? A.y0 + RH - 1 : A.y0, re = dir > 0 ? B.y0 : B.y0 + RH - 1;
+    for (let y = Math.min(rs, re); y <= Math.max(rs, re); y++) for (let d = -1; d <= 1; d++) { const c = cm + d; if (g[y][c] === ' ') { g[y][c] = '='; brs.push([c, y, 2]); } else g[y][c] = '.'; }
+    for (let d = -1; d <= 1; d++) { doors.push(cm + d + rs * W, cm + d + re * W); lanes.push([cm + d, re + dir], [cm + d, re + dir * 2], [cm + d, rs - dir], [cm + d, rs - dir * 2]); if (gate) { g[re][cm + d] = 'G'; gate.push([cm + d, re]); } }
+    B.ex = (cm + .5) * T; B.ey = (re + dir * 2 + .5) * T; return [(cm + .5) * T, (re - dir + .5) * T]; };
+  const SIDE = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  for (let c = 0; c < 4; c++) {
+    const gx = 4 + Math.floor(rnd() * 3), gy = 3 + Math.floor(rnd() * 3), bx = 2 + [0, 1, 1, 0][c] * (BW + 6) + Math.floor(rnd() * (13 - 2 * gx)), by = 2 + (c >> 1) * (BH + 6) + Math.floor(rnd() * (11 - 2 * gy));
+    const X = u => bx + u * (RW + gx), Y = v => by + v * (RH + gy), sides = [0, 1, 2, 3]; for (let k = 3; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [sides[k], sides[j]] = [sides[j], sides[k]]; }
+    const kk = rnd(), ns = kk < .3 ? 4 : kk < .8 ? 3 : 2, ord = []; for (let k = 0; k < ns; k++) ord.push({ u: 1 + SIDE[sides[k]][0], v: 1 + SIDE[sides[k]][1], p: null });
+    const taken = new Set(ord.map(q => q.u + q.v * 3)), base = ord.slice(); let tries = 0;
+    while (ord.length < 4 && tries++ < 60) { const P = base[Math.floor(rnd() * ns)], d = rnd() < .5 ? -1 : 1, u = P.v === 1 ? P.u : P.u + d, v = P.v === 1 ? P.v + d : P.v; if (taken.has(u + v * 3)) continue; taken.add(u + v * 3);
+      const at = ord.indexOf(P) + 1; ord.splice(at + Math.floor(rnd() * (ord.length - at + 1)), 0, { u, v, p: P }); }
+    const hub = mk(c * 5 + 4, X(1), Y(1)); ord.forEach((q, k) => { q.R = mk(c * 5 + k, X(q.u), Y(q.v)); });
+    ord.forEach((q, k) => { const at = link(q.p ? q.p.R : hub, q.R, k > 0 ? QW.gates[c * 5 + k - 1] : null); if (k > 0) { const pr = QW.rooms[c * 5 + k - 1]; pr.gx = at[0]; pr.gy = at[1]; } });
+    const last = QW.rooms[c * 5 + 3]; if (last) { last.gx = hub.cx; last.gy = hub.cy; }
+    QW.hubs.push({ c, x: hub.cx, y: hub.cy, t0: 0 });
   }
-  for (let i = 0; i < QN - 1; i++) {
-    const a = QW.rooms[i], b = QW.rooms[i + 1], gate = [];
-    if (a.row === b.row) {
-      const dir = b.col > a.col ? 1 : -1, rm = a.y0 + (RH >> 1), cs = dir > 0 ? a.x0 + RW - 1 : a.x0, ce = dir > 0 ? b.x0 : b.x0 + RW - 1;
-      for (let c = Math.min(cs, ce); c <= Math.max(cs, ce); c++) for (let d = -1; d <= 1; d++) { const r = rm + d; if (g[r][c] === ' ') { g[r][c] = '='; brs.push([c, r, 1]); } else g[r][c] = '.'; }
-      for (let d = -1; d <= 1; d++) { g[rm + d][cs] = 'G'; gate.push([cs, rm + d]); }
-      b.ex = (ce + dir * 2 + .5) * T; b.ey = (rm + .5) * T; a.gx = (cs + .5) * T; a.gy = (rm + .5) * T;
-    } else {
-      const cm = a.x0 + (RW >> 1), rs = a.y0 + RH - 1, re = b.y0;
-      for (let r = rs; r <= re; r++) for (let d = -1; d <= 1; d++) { const c = cm + d; if (g[r][c] === ' ') { g[r][c] = '='; brs.push([c, r, 2]); } else g[r][c] = '.'; }
-      for (let d = -1; d <= 1; d++) { g[rs][cm + d] = 'G'; gate.push([cm + d, rs]); }
-      b.ex = (cm + .5) * T; b.ey = (re + 2 + .5) * T; a.gx = (cm + .5) * T; a.gy = (rs + .5) * T;
-    }
-    QW.gates.push(gate);
-  }
+  QW.start = { x: QW.hubs[0].x - 3 * T, y: QW.hubs[0].y };
+  { const isDoor = new Set(doors); // ruined rims: stretches of wall give way to open cliff edge
+    for (const R of QW.rooms) { const per = []; for (let c = R.x0; c < R.x0 + RW - 1; c++) per.push([c, R.y0]); for (let r = R.y0; r < R.y0 + RH - 1; r++) per.push([R.x0 + RW - 1, r]); for (let c = R.x0 + RW - 1; c > R.x0; c--) per.push([c, R.y0 + RH - 1]); for (let r = R.y0 + RH - 1; r > R.y0; r--) per.push([R.x0, r]);
+      const L = per.length, near = k => { for (let d = -1; d <= 1; d++) { const q = per[(k + d + L) % L]; if (isDoor.has(q[0] + q[1] * W)) return true; } return false; }; let open = rnd() < .5, run = 0;
+      per.forEach(([c, r], k) => { if (run-- <= 0) { open = !open; run = 2 + Math.floor(rnd() * (open ? 8 : 5)); } if (open && g[r][c] === '#' && !near(k)) g[r][c] = ' '; }); } }
   const SH = [[[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [0, 2]], [[0, 0]], [[0, 0], [1, 0], [1, 1]], [[0, 0], [1, 0], [2, 0], [3, 0]], [[0, 0], [0, 1], [0, 2], [0, 3]], [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]], [[0, 0], [0, 1], [0, 2], [1, 2]], [[0, 0], [1, 1], [2, 2]]];
   const connected = R => {
     let start = -1, total = 0; for (let r = R.r0; r <= R.r1; r++) for (let c = R.c0; c <= R.c1; c++) if (g[r][c] !== '#' && g[r][c] !== 'o') { total++; if (start < 0) start = c + r * W; }
@@ -1035,8 +1047,8 @@ function buildQuest(seed) {
   };
   for (const R of QW.rooms) {
     const boss = (R.i + 1) % 5 === 0;
-    if (boss) { const px = [4, RW - 6], py = [3, RH - 5]; for (const x of px) for (const y of py) for (const [dc, dr] of SH[0]) g[R.y0 + y + dr][R.x0 + x + dc] = '#'; for (const y of [2, RH - 3]) for (let x = 6; x <= RW - 7; x++) g[R.y0 + y][R.x0 + x] = 'b'; continue; }
-    if (R.i > 0) { // irregular rooms: clipped corners, and sometimes one long strip of terrain right across the room
+    if (boss) { const px = [4, RW - 6], py = [3, RH - 5]; for (const x of px) for (const y of py) for (const [dc, dr] of SH[0]) g[R.y0 + y + dr][R.x0 + x + dc] = '#'; for (const y of [2, RH - 3]) for (const x of [5, 6, RW - 7, RW - 6]) g[R.y0 + y][R.x0 + x] = 'b'; continue; }
+    { // irregular rooms: clipped corners, and sometimes one long strip of terrain right across the room
       for (const [sx, sy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (rnd() < .45) { const sz = 2 + Math.floor(rnd() * 2), ch = rnd() < .5 ? '#' : 'o'; for (let a = 0; a < sz; a++) for (let b2 = 0; a + b2 < sz; b2++) g[sy ? R.r1 - b2 : R.r0 + b2][sx ? R.c1 - a : R.c0 + a] = ch; }
       const th = rnd(), vert = rnd() < .5, off = vert ? [3, 4, 5, 10, 11, 12][Math.floor(rnd() * 6)] : [3, 4, 8, 9][Math.floor(rnd() * 4)];
       if (th > .8) R.spk = { v: vert, p: (vert ? R.x0 : R.y0) + off };
@@ -1048,7 +1060,7 @@ function buildQuest(seed) {
         if (!connected(R)) { for (const [c, r, o] of old) g[r][c] = o; brs.length = n0; }
       }
     }
-    const n = R.i === 0 ? 3 : 2 + Math.floor(rnd() * 6);
+    const n = 2 + Math.floor(rnd() * 6);
     for (let j = 0; j < n; j++) {
       const sh = SH[Math.floor(rnd() * SH.length)], kd = rnd(), wall = kd < .62, ch = kd < .4 ? '#' : kd < .62 ? 'o' : 'b';
       const c = R.x0 + 3 + Math.floor(rnd() * (RW - 8)), r = R.y0 + 3 + Math.floor(rnd() * (RH - 8)), old = [];
@@ -1056,6 +1068,7 @@ function buildQuest(seed) {
       if (wall && !connected(R)) for (const [cc, rr, o] of old) g[rr][cc] = o;
     }
   }
+  for (const [c, r] of lanes) if (g[r][c] !== '=') g[r][c] = '.';
   setMap(g.map(r => r.join('')));
   QW.roomOf = new Int8Array(MW * MH).fill(-1);
   // spike traps: strips of floor plates that fire in a ripple
@@ -1079,6 +1092,44 @@ function buildQuest(seed) {
   QW.cry = QW.rooms.map(R => { if ((R.i + 1) % 5 === 0) return null; const ec = tileOf(R.ex), er = tileOf(R.ey); let best = null, bd = -1;
     for (let t = 0; t < 40; t++) { const c = R.c0 + 1 + Math.floor(rnd() * (R.c1 - R.c0 - 1)), r = R.r0 + 1 + Math.floor(rnd() * (R.r1 - R.r0 - 1)); if (GRID[c + r * MW] !== 0 || ROWS[r][c] === '=' || used.has(c + r * MW)) continue; const d = Math.abs(c - ec) + Math.abs(r - er) + rnd() * 3; if (d > bd) { bd = d; best = { x: (c + .5) * T, y: (r + .5) * T }; } }
     return best; });
+  QW.heal = []; for (let i = 2 + Math.floor(rnd() * 2); i < QN; i += 3 + Math.floor(rnd() * 2)) { const R = QW.rooms[(i + 1) % 5 === 0 ? i - 1 : i]; if (!R || QW.heal.some(q => q.room === R.i)) continue;
+    const ec = tileOf(R.ex), er = tileOf(R.ey), cr = QW.cry[R.i], open = (c, r) => GRID[c + r * MW] === 0 && ROWS[r][c] !== '=' && !used.has(c + r * MW); let best = null, bs = -1;
+    for (let t = 0; t < 70; t++) { const c = R.c0 + 2 + Math.floor(rnd() * (R.c1 - R.c0 - 3)), r = R.r0 + 2 + Math.floor(rnd() * (R.r1 - R.r0 - 3)); if (!open(c, r)) continue; let n = 0; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (open(c + dc, r + dr)) n++;
+      const x = (c + .5) * T, y = (r + .5) * T, dc2 = cr ? Math.hypot(x - cr.x, y - cr.y) : 999, de = Math.abs(c - ec) + Math.abs(r - er); if (dc2 < 110 || de < 3) continue; const sc = n * 3 + Math.min(de, 7) + rnd(); if (sc > bs) { bs = sc; best = { x, y, room: R.i, t: 0, pop: 0 }; } }
+    if (best) QW.heal.push(best); }
+}
+function healStep(dt) { // stand in a circle, out of the fight for a moment, and it mends you
+  for (const q of QW.heal) { q.t = Math.max(0, q.t - dt * 2);
+    for (const e of ents.values()) { if (e.q || !e.alive || Math.hypot(e.x - q.x, (e.y - q.y) * 1.25) > HEAL.R) continue; const mx = e.mhp || HERO[e.hero].hp, calm = NOW - (e.lastHit || 0) > HEAL.calm; if (e.hp >= mx) continue; q.t = Math.min(1, q.t + dt * 4);
+      if (!e.mine || !calm) continue; const was = e.hp; e.hp = Math.min(mx, e.hp + mx * HEAL.rate * dt); e.healAcc = (e.healAcc || 0) + e.hp - was; q.pop -= dt;
+      if (Math.random() < dt * 9) glowAt(GL.acid, e.x + rand(-22, 22), e.y - rand(0, 30), rand(10, 18), .7, -50);
+      if (q.pop <= 0 || e.hp >= mx) { q.pop = .8; if (e.healAcc >= 1 && TX.length < 40) TX.push({ x: e.x, y: e.y - 78, v: '+' + Math.round(e.healAcc), life: .8 }); e.healAcc = 0; if (e === myEnt()) sfx('go'); } } }
+}
+function drawHeal(x0, y0, x1, y1) {
+  for (const q of QW.heal) { if (q.x < x0 - 90 || q.x > x1 + 90 || q.y < y0 - 90 || q.y > y1 + 90) continue; const R = HEAL.R, pu = .55 + Math.sin(NOW * 2.2) * .15 + q.t * .3;
+    ctx.save(); ctx.translate(q.x, q.y); ctx.scale(1, .8); const gr = ctx.createRadialGradient(0, 0, 4, 0, 0, R * 1.25); gr.addColorStop(0, 'rgba(140,255,170,' + (.2 + q.t * .22) + ')'); gr.addColorStop(.8, 'rgba(120,235,150,' + (.1 + q.t * .1) + ')'); gr.addColorStop(1, 'rgba(120,235,150,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, R * 1.25, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(170,255,190,' + pu + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.stroke(); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, R - 9, 0, TAU); ctx.stroke();
+    ctx.rotate(NOW * .35); ctx.lineWidth = 2; for (let k = 0; k < 2; k++) { ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = k * Math.PI / 3 + i * TAU / 3 - Math.PI / 2, px = Math.cos(a) * (R - 9), py = Math.sin(a) * (R - 9); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.closePath(); ctx.stroke(); }
+    ctx.rotate(-NOW * .8); for (let i = 0; i < 8; i++) { const a = i * TAU / 8; ctx.fillStyle = 'rgba(200,255,215,' + pu + ')'; ctx.beginPath(); ctx.arc(Math.cos(a) * (R - 4.5), Math.sin(a) * (R - 4.5), 2.6, 0, TAU); ctx.fill(); }
+    ctx.restore(); ctx.save(); ctx.translate(q.x, q.y); ctx.scale(1, .8); ctx.fillStyle = 'rgba(215,255,225,' + (pu + .15) + ')'; ctx.fillRect(-4, -15, 8, 30); ctx.fillRect(-15, -4, 30, 8); ctx.restore(); }
+}
+function clearedBanner(i) { const k = i % 5; banner('Level ' + (i + 1) + ' cleared', k === 3 ? 'The seal is broken · go back to the island' : k === 4 ? 'A portal has opened on the island' : 'The next gate is open'); }
+function hubOf(i) { return QW.hubs[Math.min(3, Math.floor(i / 5))]; }
+function portalStep() { // a cleared hub carries you on to the next cluster
+  const me = myEnt(); if (!me || !me.alive) return;
+  for (const hb of QW.hubs) { if (hb.c >= 3 || QS.cl < hb.c * 5 + 5) continue; if (!hb.t0) hb.t0 = NOW; if (NOW - hb.t0 < 1.6 || Math.hypot(me.x - hb.x, (me.y - hb.y) * 1.2) > 34) continue;
+    const N = QW.hubs[hb.c + 1]; shards(me.x, me.y - 20, ['#b48cff', '#e8dcff', '#fff'], 16, 240); me.x = me.tx = N.x - 3 * T; me.y = me.ty = N.y; me.kx = me.ky = 0; me.inv = Math.max(me.inv, 1); cam.x = me.x; cam.y = me.y;
+    shards(me.x, me.y - 20, ['#b48cff', '#e8dcff', '#fff'], 16, 240); glowAt(GL.soul, me.x, me.y - 20, 150, .6); sfx('go'); banner('Island ' + (hb.c + 2) + ' of 4', 'Four rooms, then the guardian wakes'); break; }
+}
+function drawHubs(x0, y0, x1, y1) {
+  for (const hb of QW.hubs) { if (hb.x < x0 - 120 || hb.x > x1 + 120 || hb.y < y0 - 120 || hb.y > y1 + 120) continue; const base = hb.c * 5, lit = clamp(QS.cl - base, 0, 4) , done = QS.cl >= base + 5, woke = QS.act === base + 4 && !done;
+    ctx.save(); ctx.translate(hb.x, hb.y); ctx.scale(1, .8);
+    if (done && hb.c < 3) { const pu = .6 + Math.sin(NOW * 3) * .2, gr = ctx.createRadialGradient(0, 0, 4, 0, 0, 52); gr.addColorStop(0, 'rgba(240,225,255,' + pu + ')'); gr.addColorStop(.5, 'rgba(160,110,255,' + (pu * .7) + ')'); gr.addColorStop(1, 'rgba(120,70,230,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, 52, 0, TAU); ctx.fill();
+      ctx.lineCap = 'round'; for (let k = 0; k < 3; k++) { ctx.strokeStyle = 'rgba(225,205,255,' + (.8 - k * .2) + ')'; ctx.lineWidth = 3 - k * .6; ctx.beginPath(); ctx.arc(0, 0, 14 + k * 11, NOW * (2.2 - k * .5) + k * 2, NOW * (2.2 - k * .5) + k * 2 + 4.2); ctx.stroke(); } }
+    else { const col = woke ? '255,96,80' : '150,160,190'; ctx.strokeStyle = 'rgba(' + col + ',' + (woke ? .55 + Math.sin(NOW * 6) * .25 : .45) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 54, 0, TAU); ctx.stroke(); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, 44, 0, TAU); ctx.stroke();
+      ctx.beginPath(); for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + Math.PI / 4; i ? ctx.lineTo(Math.cos(a) * 44, Math.sin(a) * 44) : ctx.moveTo(Math.cos(a) * 44, Math.sin(a) * 44); } ctx.closePath(); ctx.stroke();
+      if (!done) for (let i = 0; i < 4; i++) { const a = i * TAU / 4 - Math.PI / 2, on = i < lit; ctx.fillStyle = on ? 'rgba(120,215,255,' + (.75 + Math.sin(NOW * 3 + i) * .2) + ')' : 'rgba(60,64,80,.9)'; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 54, Math.sin(a) * 54 - 9); ctx.lineTo(Math.cos(a) * 54 + 6, Math.sin(a) * 54); ctx.lineTo(Math.cos(a) * 54, Math.sin(a) * 54 + 9); ctx.lineTo(Math.cos(a) * 54 - 6, Math.sin(a) * 54); ctx.closePath(); ctx.fill(); } }
+    ctx.restore(); }
 }
 function openGate(i, quiet) {
   for (const [c, r] of QW.gates[i]) GRID[c + r * MW] = 0;
@@ -1094,7 +1145,7 @@ function drawGate(p) {
   ctx.fillStyle = '#5d5c6c'; ctx.fillRect(x, y - Hh + 8, T, 5); ctx.fillRect(x, y - Hh + T - 16, T, 5);
   ctx.fillStyle = '#ff7b39'; ctx.fillRect(x, y - Hh, T, 2);
 }
-function trapState(t) { const k = ((QS.t + t.ph) % TRAP.period + TRAP.period) % TRAP.period; return k < TRAP.warn ? 0 : k < TRAP.up ? 1 : 2; }
+function trapState(t) { if ((t.room + 1) % 5 === 0 && (QS.act !== t.room || QS.cl > t.room)) return 0; const k = ((QS.t + t.ph) % TRAP.period + TRAP.period) % TRAP.period; return k < TRAP.warn ? 0 : k < TRAP.up ? 1 : 2; }
 function trapStep() {
   const me = myEnt(); if (!me) return; const ri = QW.roomOf[tileOf(me.x) + tileOf(me.y) * MW];
   for (const t of QW.traps) {
@@ -1173,7 +1224,8 @@ function drawDungeon(x0, y0, x1, y1) {
         if (at(c - 1, r) === 3) { ctx.fillStyle = '#c9b68a'; ctx.fillRect(x + 3, y, 3, T); ctx.fillStyle = '#3b2a1a'; ctx.fillRect(x, y + 22, 8, 10); }
         if (at(c + 1, r) === 3) { ctx.fillStyle = '#c9b68a'; ctx.fillRect(x + T - 6, y, 3, T); ctx.fillStyle = '#3b2a1a'; ctx.fillRect(x + T - 8, y + 22, 8, 10); } }
       continue; }
-    if (v === 0 || v === 2) { const hh = hash(c, r); ctx.fillStyle = 'rgba(255,255,255,' + (hh * .04) + ')'; ctx.fillRect(x + 1, y + 1, T - 2, T - 2); ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, T - 1, T - 1); if (hh > .8) { ctx.beginPath(); ctx.moveTo(x + 10, y + 14); ctx.lineTo(x + 24, y + 26); ctx.lineTo(x + 20, y + 40); ctx.stroke(); } }
+    if (v === 0 || v === 2) { const hh = hash(c, r); ctx.fillStyle = 'rgba(255,255,255,' + (hh * .04) + ')'; ctx.fillRect(x + 1, y + 1, T - 2, T - 2); ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, T - 1, T - 1); if (hh > .8) { ctx.beginPath(); ctx.moveTo(x + 10, y + 14); ctx.lineTo(x + 24, y + 26); ctx.lineTo(x + 20, y + 40); ctx.stroke(); }
+      const edge = (dc, dr) => at(c + dc, r + dr) === 3 && !(QW.br && QW.br[c + dc + (r + dr) * MW]); ctx.fillStyle = '#6a6977'; if (edge(0, -1)) ctx.fillRect(x, y, T, 4); if (edge(-1, 0)) ctx.fillRect(x, y, 4, T); if (edge(1, 0)) ctx.fillRect(x + T - 4, y, 4, T); if (edge(0, 1)) { ctx.fillStyle = '#7d7c8b'; ctx.fillRect(x, y + T - 4, T, 4); } }
   }
 }
 function crystalFx(cr) { shards(cr.x, cr.y - 14, ['#58c8f0', '#b8f0ff', '#fff'], 20, 260); glowAt(GL.moon, cr.x, cr.y - 14, 120, .5); sfx('go'); if (TX.length < 40) TX.push({ x: cr.x, y: cr.y - 50, v: 'CRYSTAL ' + (crystalsGot()) + '/' + crystalsAll(), life: 1.4 }); }
@@ -1265,7 +1317,7 @@ function bossShot(e, k, x, y, a, ev) {
 function applyQS(q) {
   const act = clamp(q[0] | 0, -1, QN - 1), cl = clamp(q[1] | 0, 0, QN), t = num(q[2], 0) / 10, quiet = !QS.synced; QS.synced = true; QS.hpx = clamp(num(q[3], 10) / 10, 1, 4);
   if (Math.abs(t - QS.t) > .3) QS.t = t;
-  while (QS.cl < cl) { const i = QS.cl++; QW.rooms[i].state = 2; if (i < QN - 1) { openGate(i, quiet); if (!quiet) banner('Level ' + (i + 1) + ' cleared', 'The gate is open'); } else if (!quiet) banner('Quest complete', ''); }
+  while (QS.cl < cl) { const i = QS.cl++; QW.rooms[i].state = 2; if (i < QN - 1) { openGate(i, quiet); if (!quiet) clearedBanner(i); } else if (!quiet) banner('Quest complete', ''); }
   if (act > QS.act) { QS.act = act; QS.check = act; QS.cg = false; for (let i = QS.cl; i <= act; i++) QW.rooms[i].state = 1; const n = act + 1; if (!quiet) { if (n % 5 === 0) { banner('Level ' + n + ' · ' + BOSS[n / 5 - 1].name, 'Boss fight'); sfx('go'); } else if (n > 1) banner('Level ' + n, ''); } }
   if (q[4] && !QS.cg) { QS.cg = true; const cr = QW.cry[QS.act]; if (cr && !quiet && QS.act >= QS.cl) crystalFx(cr); }
 }
@@ -1276,7 +1328,7 @@ function beginQuest() {
   prof.team = 0; let me = myEnt(); if (!me) { me = newEnt(Net.id, true); ents.set(Net.id, me); }
   me.name = prof.name; me.hero = prof.hero; me.team = 0; me.kb = {}; me.sup = 0; me.sh = []; me.first = true; respawn(me);
   cam.x = me.x; cam.y = me.y; $('feed').textContent = ''; app.screen = 'play'; app.menu = false; show(null); hudOn(true); sfx('go');
-  $('goal').textContent = roster.length ? 'Team quest' : 'Quest'; banner('Level 1', roster.length ? 'Clear each room together to open the gate' : 'Clear each room to open the gate');
+  $('goal').textContent = roster.length ? 'Team quest' : 'Quest'; banner('Island 1 of 4', roster.length ? 'Clear the four rooms together, then face the guardian here' : 'Clear the four rooms, then face the guardian here');
 }
 let qPrevMode = 0;
 function startRoomQuest() { if (!iAmHost) return; wakeAudio(); if (!cfg.quest) qPrevMode = cfg.mode; setCfg({ ph: 1, mid: (Math.random() * 1e9) | 0 || 1, mode: 1, quest: 1, qseed: (Math.random() * 1e9) | 0 || 1 }); }
@@ -1288,15 +1340,15 @@ async function startQuest() {
 }
 function questRespawn(e) {
   if (e.q) return;
-  const R = QW.rooms[QS.check], h = HERO[e.hero]; if (!e.first) QS.deaths++;
-  e.x = e.tx = R.ex + rand(-14, 14); e.y = e.ty = R.ey + rand(-14, 14); e.hp = h.hp; e.ammo = 3; e.alive = true; e.inv = 2; e.kx = e.ky = 0; e.slow = 0; e.frz = 0; e.scd = 0; e.guard = 0; e.stn = 0; e.haste = 0; e.sta = 1; e.tired = false; e.cd = .3; e.first = false;
+  const R = QW.rooms[QS.check], h = HERO[e.hero], idle = QS.act < 0 || R.state === 2, hb = hubOf(QS.cl), sx = idle ? hb.x - 3 * T : R.ex, sy = idle ? hb.y : R.ey; if (!e.first) QS.deaths++;
+  e.x = e.tx = sx + rand(-14, 14); e.y = e.ty = sy + rand(-14, 14); e.hp = h.hp; e.ammo = 3; e.alive = true; e.inv = 2; e.kx = e.ky = 0; e.slow = 0; e.frz = 0; e.scd = 0; e.guard = 0; e.stn = 0; e.haste = 0; e.sta = 1; e.tired = false; e.cd = .3; e.first = false;
 }
 function questFlow(dt) {
   if (app.screen !== 'play') return;
   QS.t += dt; if (QS.ban) { QS.ban.t -= dt; if (QS.ban.t <= 0) QS.ban = null; }
   if (QS.boss && !ents.has(QS.boss.id)) QS.boss = null;
   if (!myEnt()) return;
-  trapStep();
+  trapStep(); healStep(dt); portalStep();
   if (!iAmHost) return;
   for (const e of [...ents.values()]) if (e.q) { if (!e.mine) adoptFoe(e); if (!e.alive) { e.deadT = (e.deadT || 0) + dt; if (e.deadT > .4) ents.delete(e.id); } }
   if (QS.done) return;
@@ -1307,7 +1359,7 @@ function questFlow(dt) {
     const cr = QW.cry[QS.act];
     if (cr && !QS.cg) for (const o of ents.values()) if (!o.q && !o.isBot && o.alive && Math.hypot(o.x - cr.x, o.y - cr.y) < 36) { QS.cg = true; crystalFx(cr); break; }
     if (!alive && (QS.cg || !cr)) { const i = QS.act; QS.cl = i + 1; QW.rooms[i].state = 2;
-      if (i < QN - 1) { openGate(i); banner('Level ' + (i + 1) + ' cleared', 'The gate is open'); }
+      if (i < QN - 1) { openGate(i); clearedBanner(i); }
       else { QS.done = true; banner('Quest complete', ''); later(1.6, () => { if (iAmHost && cfg.quest && cfg.ph === 1) setCfg({ ph: 2 }); }); } }
   }
 }
@@ -1322,8 +1374,9 @@ function questWin() {
 }
 function questArrow(me) {
   const R = QW.rooms[QS.check]; if (!R) return; let tx, ty; const cr = QW.cry[R.i];
-  if (R.state === 1 && cr && !QS.cg) { for (const e of ents.values()) if (e.q && e.room === R.i && e.alive && e.hero !== 'slime') return; tx = cr.x; ty = cr.y; }
-  else { if (R.state !== 2 || R.i >= QN - 1) return; const N = QW.rooms[R.i + 1], here = QW.roomOf[tileOf(me.x) + tileOf(me.y) * MW] === R.i; tx = here ? R.gx : N.ex; ty = here ? R.gy : N.ey; }
+  if (QS.act < 0) { tx = R.ex; ty = R.ey; }
+  else if (R.state === 1 && cr && !QS.cg) { for (const e of ents.values()) if (e.q && e.room === R.i && e.alive && e.hero !== 'slime') return; tx = cr.x; ty = cr.y; }
+  else { if (R.state !== 2 || R.i >= QN - 1) return; const N = QW.rooms[R.i + 1], k = R.i % 5, hb = hubOf(R.i), far = Math.hypot(me.x - hb.x, me.y - hb.y) > 2400; tx = k === 3 || (k === 4 && !far) ? hb.x : N.ex; ty = k === 3 || (k === 4 && !far) ? hb.y : N.ey; }
   const a = Math.atan2(ty - me.y, tx - me.x), d = Math.hypot(tx - me.x, ty - me.y); if (d < 90) return;
   const px = me.x + Math.cos(a) * 64, py = me.y - 4 + Math.sin(a) * 64, pulse = .6 + Math.sin(NOW * 6) * .3;
   ctx.save(); ctx.translate(px, py); ctx.rotate(a); ctx.globalAlpha = pulse;
@@ -1522,7 +1575,7 @@ function render(dt) {
   ctx.setTransform(DPR * zoom, 0, 0, DPR * zoom, DPR * (W / 2 - cam.x * zoom + shx), DPR * (H / 2 - cam.y * zoom + shy));
   const x0 = cam.x - W / zoom / 2 - 10, y0 = cam.y - H / zoom / 2 - 10, x1 = x0 + W / zoom + 20, y1 = y0 + H / zoom + 20;
   drawGround(x0, y0, x1, y1);
-  if (cfg.quest) { drawDungeon(x0, y0, x1, y1); drawTraps(x0, y0, x1, y1); }
+  if (cfg.quest) { drawDungeon(x0, y0, x1, y1); drawTraps(x0, y0, x1, y1); drawHubs(x0, y0, x1, y1); drawHeal(x0, y0, x1, y1); }
   for (const z of FIRE) { const k = Math.min(1, z.t / .2, (z.dur - z.t) / .5);
     if (z.acid) { ctx.fillStyle = 'rgba(110,210,80,' + (.3 * k) + ')'; ctx.beginPath(); ctx.ellipse(z.x, z.y, z.R, z.R * .82, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(190,255,140,' + (.55 * k) + ')'; ctx.lineWidth = 2; ctx.stroke();
       for (let i = 0; i < 9; i++) { const fa = i * 2.4 + z.y, fr = z.R * (.15 + .7 * ((i * 37 % 11) / 11)), ph = (NOW * (.7 + i * .09) + i * .37) % 1, bx = z.x + Math.cos(fa) * fr, by = z.y + Math.sin(fa) * fr * .8 - ph * 16; ctx.strokeStyle = 'rgba(220,255,180,' + ((1 - ph) * .8 * k) + ')'; ctx.beginPath(); ctx.arc(bx, by, 3 + ph * 5, 0, TAU); ctx.stroke(); } continue; }
@@ -1602,7 +1655,7 @@ function drawControls(me) {
   ctx.strokeStyle = ready ? '#ffd98a' : '#d9b25f'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(sb.x, sb.y, sb.r, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(me.sup, 0, 1)); ctx.stroke();
   if (ready) { ctx.globalCompositeOperation = 'lighter'; lit(GL.gold, sb.x, sb.y, sb.r * (1.7 + Math.sin(NOW * 6) * .15), .5); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
   ctx.fillStyle = ready ? '#ffe9b8' : 'rgba(236,227,204,.55)'; ctx.textAlign = 'center'; ctx.font = "700 11px 'Saira Semi Condensed','Arial Narrow',sans-serif";
-  ctx.fillText('SUPER', sb.x, sb.y + (touchUI ? 4 : -1)); if (!touchUI) { ctx.font = "600 10px 'Saira Semi Condensed','Arial Narrow',sans-serif"; ctx.fillText(prof.ctl ? 'R' : 'SPACE', sb.x, sb.y + 11); }
+  ctx.fillText('SUPER', sb.x, sb.y + (touchUI ? 4 : -1)); if (!touchUI) { ctx.font = "600 10px 'Saira Semi Condensed','Arial Narrow',sans-serif"; ctx.fillText(prof.ctl ? 'R' : 'RMB / R', sb.x, sb.y + 11); }
   if (h.sec) { const q = secBtn(), k = clamp(1 - Math.max(0, me.scd || 0) / h.sec.cd, 0, 1), rdy = k >= 1;
     ctx.fillStyle = 'rgba(13,12,18,.6)'; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, TAU); ctx.fill(); ring(q.x, q.y, q.r, 'rgba(236,227,204,.25)', 3);
     ctx.strokeStyle = rdy ? '#9db8ff' : '#6f7fb0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke();
@@ -1624,7 +1677,7 @@ function feed(killer, victim) { const box = $('feed'), d = document.createElemen
 const hv = {}; function set(id, v) { if (hv[id] !== v) { hv[id] = v; $(id).textContent = v; } }
 function hudTick() {
   const me = myEnt();
-  if (cfg.quest) { set('clock', fmt(QS.t)); const R = QW.rooms[QS.check]; const line = 'Level ' + (QS.check + 1) + ' / ' + QN, sub = R.state === 2 ? (R.i < QN - 1 ? 'Gate open · follow the arrow' : 'Quest complete') : (R.i + 1) % 5 === 0 ? 'Boss room' : (QW.cry[R.i] && !QS.cg ? 'Clear the room and take the crystal' : 'Clear the room') + ' · ' + crystalsGot() + '/' + crystalsAll();
+  if (cfg.quest) { set('clock', fmt(QS.t)); const R = QW.rooms[QS.check]; const line = 'Level ' + (QS.check + 1) + ' / ' + QN, sub = QS.act < 0 ? 'Cross a bridge to begin' : R.state === 2 ? (R.i >= QN - 1 ? 'Quest complete' : R.i % 5 === 3 ? 'Seal broken · back to the island' : R.i % 5 === 4 ? 'Step into the portal' : 'Gate open · follow the arrow') : (R.i + 1) % 5 === 0 ? 'Boss room' : (QW.cry[R.i] && !QS.cg ? 'Clear the room and take the crystal' : 'Clear the room') + ' · ' + crystalsGot() + '/' + crystalsAll();
     const key = line + '|' + sub; if (hv.score !== key) { hv.score = key; const s = $('score'); s.textContent = line; const sm = document.createElement('small'); sm.textContent = sub; s.append(sm); }
     const dead = me && !me.alive; $('respawn').hidden = !dead; if (dead) set('respawnT', 'Back at the room entrance in ' + Math.max(1, Math.ceil(me.respawnT))); return; }
   const t = tally(); set('clock', fmt(match.left));
@@ -1762,7 +1815,7 @@ function keyAct(e) { // what a key does under the chosen control scheme
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (KM[k]) return ['mv', KM[k]];
   if (prof.ctl) return k === 's' ? ['hold', 'atk'] : k === 'd' ? ['hold', 'sec'] : k === 'r' || k === 'f' ? ['hold', 'sup'] : k === 'a' ? ['key', 'run'] : k === ' ' ? ['key', 'guard'] : null;
-  return KW[k] ? ['mv', KW[k]] : k === ' ' ? ['hold', 'sup'] : k === 'e' ? ['hold', 'sec'] : k === 'Shift' ? ['key', 'run'] : k === 'f' || k === 'q' ? ['key', 'guard'] : null;
+  return KW[k] ? ['mv', KW[k]] : k === 'r' || k === 'q' ? ['hold', 'sup'] : k === 'e' ? ['hold', 'sec'] : k === 'Shift' ? ['key', 'run'] : k === ' ' || k === 'f' ? ['key', 'guard'] : null;
 }
 addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
@@ -1799,8 +1852,8 @@ function portrait(c, key, live) {
   else if (key === 'vesper') gl(GL.ember, 4, -46, 12, .8); else if (key === 'ilwen') { gl(GL.red, 16, -69, 13, .9); gl(GL.gold, 16, -69, 24, .3); } else if (key === 'bram') gl(GL.gold, -10.5, -13, 16, .8); else if (key === 'tundra') gl(GL.moon, 6, -46, 12, .8); else if (key === 'tatter') gl(GL.gold, 9, -52, 9, .9);
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
 }
-const CTL_HELP = ["A quick press fires at the nearest target; press and hold to bring up your range and aim by hand, then release to fire. The super and the secondary skill follow the same rule. Touch: left thumb moves, right side attacks, with buttons for Super, your secondary skill and Guard; double-tap and hold the move stick to dash. Keyboard and mouse: WASD to move, left-click to attack, right-click or Space for your super, middle-click or E for your secondary skill. Double-tap a direction and keep it held to dash (or hold Shift); F guards. Dashing and guarding drain the blue SP bar, which refills fastest when you stand still.",
-  "Classic keys, keyboard only: the arrow keys move you and set your facing. S attacks, D uses your secondary skill and R your super, all aimed where you face, with a little help toward enemies in front of you. Hold a key to see its range before you let go. Double-tap an arrow and keep it held to dash (or hold A); Space guards. Dashing and guarding drain the blue SP bar, which refills fastest when you stand still."];
+const CTL_HELP = ["A quick press fires at the nearest target; press and hold to bring up your range and aim by hand, then release to fire. The super and the secondary skill follow the same rule. Touch: left thumb moves, right side attacks, with buttons for Super, your secondary skill and Guard; double-tap and hold the move stick to dash. Keyboard and mouse: WASD to move, left-click to attack, right-click or R for your super, middle-click or E for your secondary skill. Double-tap a direction and keep it held to dash (or hold Shift); hold Space to guard. Dashing and guarding drain the blue SP bar, which refills fastest when you stand still.",
+  "Classic keys, keyboard only: the arrow keys move you and set your facing. S attacks, D uses your secondary skill and R your super, all aimed where you face, with a little help toward enemies in front of you. Hold a key to see its range before you let go. Double-tap an arrow and keep it held to dash (or hold A); hold Space to guard. Dashing and guarding drain the blue SP bar, which refills fastest when you stand still."];
 function setCtl(v, quiet) { prof.ctl = v ? 1 : 0; for (const b of $('ctlSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.c === prof.ctl)); $('ctlHelp').textContent = CTL_HELP[prof.ctl]; if (!quiet) saveProf(); }
 for (const b of $('ctlSeg').children) b.addEventListener('click', () => setCtl(+b.dataset.c));
 function pickHero(key) { prof.hero = key; for (const b of $('heroes').children) b.setAttribute('aria-pressed', String(b.dataset.h === key)); const h = HERO[key], box = $('heroInfo'); box.textContent = ''; const a = document.createElement('b'); a.textContent = 'Attack. '; const s = document.createElement('b'); s.textContent = ' Super. '; box.append(a, h.info[0], s, h.info[1]); if (h.info[2]) { const c = document.createElement('b'); c.textContent = ' Secondary. '; box.append(c, h.info[2]); } lobbySig = ''; }
@@ -1851,7 +1904,7 @@ function boot(data) {
 }
 window.claude?.hot?.snapshot?.(() => ({ name: prof.name, hero: prof.hero, ctl: prof.ctl }));
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
-window.__hh = { prof, setCtl, hurt, aim: () => { const me = myEnt(); return me ? aimState(me) : null; }, app, cfg, ents, Net, dbg, tally, QS, QW, startQuest, openGate, startRoomQuest, get grid() { return GRID; }, get roster() { return roster; }, get host() { return iAmHost; } };
+window.__hh = { prof, setCtl, hurt, aim: () => { const me = myEnt(); return me ? aimState(me) : null; }, app, cfg, ents, Net, dbg, tally, QS, QW, startQuest, openGate, startRoomQuest, get grid() { return GRID; }, get MW() { return MW; }, cam, get roster() { return roster; }, get host() { return iAmHost; } };
 })();
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
