@@ -1568,6 +1568,7 @@ function aimGuide(me) {
 }
 const ash = Array.from({ length: reduced ? 0 : 26 }, () => ({ x: Math.random(), y: Math.random(), s: rand(1.5, 3.5), v: rand(.02, .05), ph: rand(0, TAU) }));
 function superBtn() { return { x: W - 176, y: H - 70, r: 34 }; }
+function atkBtn() { return { x: W - 88, y: H - 132, r: 46 }; }
 function guardBtn() { return { x: W - 192, y: H - 170, r: 26 }; }
 function secBtn() { return touchUI ? { x: W - 60, y: H - 236, r: 28 } : { x: W - 262, y: H - 64, r: 28 }; }
 function doSecondary(quick) { const me = myEnt(); if (!me || !me.alive || app.screen !== 'play' || app.menu) return; const h = HERO[me.hero]; if (!h.sec) return;
@@ -1671,8 +1672,10 @@ function drawControls(me) {
   if (!touchUI) return;
   const m = sticks.move, a = sticks.aim, mx = m.id !== null ? m.sx : 92, my = m.id !== null ? m.sy : H - 112;
   ring(mx, my, 50, 'rgba(236,227,204,.28)', 2); ctx.fillStyle = 'rgba(236,227,204,.3)'; ctx.beginPath(); ctx.arc(mx + m.x * 50, my + m.y * 50, 22, 0, TAU); ctx.fill();
-  const atk = a.id !== null && a.kind === 'atk', ax = atk ? a.sx : W - 88, ay = atk ? a.sy : H - 132;
-  ring(ax, ay, 50, 'rgba(255,123,57,.6)', 2.5); ctx.fillStyle = 'rgba(255,123,57,.4)'; ctx.beginPath(); ctx.arc(ax + (atk ? a.x : 0) * 50, ay + (atk ? a.y : 0) * 50, 22, 0, TAU); ctx.fill();
+  const atk = a.id !== null && a.kind === 'atk', ab = atkBtn(), aiming = atk && held(a.t0); // a fixed button: tap to fire at the nearest target, hold to aim by sliding
+  ctx.fillStyle = atk ? 'rgba(255,123,57,.5)' : 'rgba(255,123,57,.26)'; ctx.beginPath(); ctx.arc(ab.x, ab.y, ab.r, 0, TAU); ctx.fill(); ring(ab.x, ab.y, ab.r, atk ? '#ffb27a' : 'rgba(255,123,57,.75)', 3);
+  if (aiming) { ctx.fillStyle = 'rgba(255,226,176,.75)'; ctx.beginPath(); ctx.arc(ab.x + a.x * 34, ab.y + a.y * 34, 15, 0, TAU); ctx.fill(); }
+  else { ctx.fillStyle = atk ? '#fff3e0' : 'rgba(255,236,214,.9)'; ctx.textAlign = 'center'; ctx.font = "700 14px 'Saira Semi Condensed','Arial Narrow',sans-serif"; ctx.fillText('ATTACK', ab.x, ab.y + 5); }
   if (a.id !== null && a.kind === 'sec') { const q = secBtn(); ctx.fillStyle = 'rgba(157,184,255,.55)'; ctx.beginPath(); ctx.arc(q.x + a.x * 40, q.y + a.y * 40, 14, 0, TAU); ctx.fill(); }
   if (a.id !== null && a.kind === 'sup') { ctx.fillStyle = 'rgba(255,222,150,.5)'; ctx.beginPath(); ctx.arc(sb.x + a.x * 44, sb.y + a.y * 44, 16, 0, TAU); ctx.fill(); }
 }
@@ -1802,7 +1805,7 @@ cv.addEventListener('pointerdown', e => {
   { const me = myEnt(), q = secBtn(); if (me && HERO[me.hero].sec && Math.hypot(x - q.x, y - q.y) < q.r + 12) { if (a.id === null) Object.assign(a, { id: e.pointerId, kind: 'sec', sx: q.x, sy: q.y, x: 0, y: 0, max: 0, t0: performance.now() }); return; } }
   if (a.id === null && Math.hypot(x - sb.x, y - sb.y) < sb.r + 16) Object.assign(a, { id: e.pointerId, kind: 'sup', sx: sb.x, sy: sb.y, x: 0, y: 0, max: 0, t0: performance.now() });
   else if (x < W * .5 && m.id === null) Object.assign(m, { id: e.pointerId, sx: x, sy: y, x: 0, y: 0, run: performance.now() - (m.up || 0) < 320 });
-  else if (a.id === null) Object.assign(a, { id: e.pointerId, kind: 'atk', sx: x, sy: y, x: 0, y: 0, max: 0, t0: performance.now() });
+  else { const ab = atkBtn(); if (a.id === null && Math.hypot(x - ab.x, y - ab.y) < ab.r + 18) Object.assign(a, { id: e.pointerId, kind: 'atk', sx: x, sy: y, x: 0, y: 0, max: 0, t0: performance.now() }); }
 });
 cv.addEventListener('pointermove', e => {
   if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; return; }
@@ -1858,7 +1861,7 @@ function portrait(c, key, live) {
   else if (key === 'vesper') gl(GL.ember, 4, -46, 12, .8); else if (key === 'ilwen') { gl(GL.red, 16, -69, 13, .9); gl(GL.gold, 16, -69, 24, .3); } else if (key === 'bram') gl(GL.gold, -10.5, -13, 16, .8); else if (key === 'tundra') gl(GL.moon, 6, -46, 12, .8); else if (key === 'tatter') gl(GL.gold, 9, -52, 9, .9);
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
 }
-const CTL_HELP = ["A quick press fires at the nearest target; press and hold to bring up your range and aim by hand, then release to fire. The super and the secondary skill follow the same rule. Touch: left thumb moves, right side attacks, with buttons for Super, your secondary skill and Guard; double-tap and hold the move stick to dash. Keyboard and mouse: WASD to move, left-click to attack, right-click or R for your super, middle-click or E for your secondary skill. Double-tap a direction and keep it held to dash (or hold Shift); hold Space to guard. Dashing and guarding drain the blue SP bar, which refills fastest when you stand still.",
+const CTL_HELP = ["A quick press fires at the nearest target; press and hold to bring up your range and aim by hand, then release to fire. The super and the secondary skill follow the same rule. Touch: left thumb moves; the Attack button fires at the nearest target on a tap, or hold it and slide to aim. Super, your secondary skill and Guard have their own buttons; double-tap and hold the move stick to dash. Keyboard and mouse: WASD to move, left-click to attack, right-click or R for your super, middle-click or E for your secondary skill. Double-tap a direction and keep it held to dash (or hold Shift); hold Space to guard. Dashing and guarding drain the blue SP bar, which refills fastest when you stand still.",
   "Classic keys, keyboard only: the arrow keys move you and set your facing. S attacks, D uses your secondary skill and R your super, all aimed where you face, with a little help toward enemies in front of you. Hold a key to see its range before you let go. Double-tap an arrow and keep it held to dash (or hold A); hold Space to guard. Dashing and guarding drain the blue SP bar, which refills fastest when you stand still."];
 function setCtl(v, quiet) { prof.ctl = v ? 1 : 0; for (const b of $('ctlSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.c === prof.ctl)); $('ctlHelp').textContent = CTL_HELP[prof.ctl]; if (!quiet) saveProf(); }
 for (const b of $('ctlSeg').children) b.addEventListener('click', () => setCtl(+b.dataset.c));
