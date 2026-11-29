@@ -1052,7 +1052,7 @@ function update(dt) {
       if (tg && b.age > .12) { const want = Math.atan2(tg.y - 10 - b.y, tg.x - b.x), df = ((want - ang + Math.PI * 3) % TAU) - Math.PI; ang += clamp(df, -7 * dt, 7 * dt); } else ang -= b.home * 3.2 * dt;
       b.vx = Math.cos(ang) * sp; b.vy = Math.sin(ang) * sp; b.age = (b.age || 0) + dt; }
     b.x += b.vx * dt; b.y += b.vy * dt; if (b.kind === 1) { b.rot += dt * 9; if (Math.random() < dt * 40) glowAt(GL.gold, b.x, b.y, 9, .25); }
-    let gone = b.life <= 0;
+    let gone = b.life <= 0; if (gone && !b.pierce) { shards(b.x, b.y, ['#ffe2b0', '#8d8fa3'], 3, 90); glowAt(GL.white, b.x, b.y, 14, .12); }
     if (!gone && hardAt(b.x, b.y)) { gone = true; shards(b.x, b.y, ['#8d8fa3', '#565868'], 3, 110); }
     if (!gone) for (const c of IC) { if (!iceFoe(c, b.owner, b.team)) continue; const d = Math.hypot(b.x - c.x, b.y - c.y), pd = Math.hypot(b.x - b.vx * dt - c.x, b.y - b.vy * dt - c.y); if ((d - c.R) * (pd - c.R) <= 0) { gone = true; shards(b.x, b.y, ['#bfeaff', '#f4fbff'], 4, 140); glowAt(GL.moon, b.x, b.y, 20, .15); break; } }
     if (!gone) for (const e of ents.values()) {
@@ -1390,7 +1390,7 @@ function freeSpot(R, far) {
 function spawnRoom(R) {
   const n = R.i + 1, pow = 1 + R.i * .07, old = n <= 4, kind = (melee, i) => old || (n < 10 ? i % 2 === 0 : i % 3 === 0) ? (melee ? 'skel' : 'archer') : (melee ? 'ghoul' : 'imp');
   for (const e of [...ents.values()]) if (e.q && e.hero === 'slime' && e.room < R.i) ents.delete(e.id);
-  if (n % 5 === 0) { makeFoe(null, R.cx + (R.col % 2 ? -1 : 1) * 2 * T, R.cy, R, 1, n / 5); [n === 5 ? 'skel' : 'ghoul', n === 5 ? 'archer' : 'imp'].forEach(k => { const p = freeSpot(R, 300); makeFoe(k, p[0], p[1], R, pow); }); banner('Level ' + n + ' · ' + BOSS[n / 5 - 1].name, 'Boss fight'); sfx('go'); return; }
+  if (n % 5 === 0) { makeFoe(null, R.cx + (R.col % 2 ? -1 : 1) * 2 * T, R.cy, R, 1, n / 5); banner('Level ' + n + ' · ' + BOSS[n / 5 - 1].name, 'Boss fight'); sfx('go'); return; }
   const ng = Math.min(6, 2 + Math.floor(R.i / 3)) + (old ? 1 : 0), ni = Math.min(4, 1 + Math.floor(R.i / 4));
   const pl = players(), pB = Math.min(.25, .03 + .06 * (pl - 1)), pR = Math.min(.5, .1 + .12 * (pl - 1)); // more players, more red (Enhanced) and blue (Immortal) skeletons; blue is always the rarer
   for (let i = 0; i < ng + ni; i++) { const p = freeSpot(R, 280), rr = Math.random(); makeFoe(kind(i < ng, i), p[0], p[1], R, pow, 0, rr < pB ? 2 : rr < pB + pR ? 1 : 0); }
@@ -1689,7 +1689,8 @@ function aimState(me) {
   return null;
 }
 function aimGuide(me) {
-  const st = aimState(me); if (!st) return;
+  const st = aimState(me);
+  if (!st) { if (cfg.quest) { const h = HERO[me.hero]; ctx.setLineDash([4, 10]); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(236,227,204,.16)'; ctx.beginPath(); ctx.arc(me.x, me.y - 10, h.range, 0, TAU); ctx.stroke(); ctx.setLineDash([]); } return; }
   if (st.kind === 'sec') { if (HERO[me.hero].sec) secGuide(me, st); return; }
   const h = HERO[me.hero], sup = st.kind === 'sup', ox = me.x, oy = me.y - 10;
   if (sup && me.sup < 1) return;
@@ -2083,7 +2084,7 @@ function boot(data) {
 }
 window.claude?.hot?.snapshot?.(() => ({ name: prof.name, hero: prof.hero, ctl: prof.ctl }));
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
-window.__hh = { get lastErr() { return lastErr; }, makeFoe, lostRoom, HERO, secondary, solid, keys, bfs, tileOf, hubOf, get T() { return T; }, prof, setCtl, hurt, aim: () => { const me = myEnt(); return me ? aimState(me) : null; }, app, cfg, ents, Net, dbg, tally, QS, QW, startQuest, openGate, startRoomQuest, get grid() { return GRID; }, get MW() { return MW; }, cam, get roster() { return roster; }, get host() { return iAmHost; } };
+window.__hh = { get lastErr() { return lastErr; }, get B() { return B; }, attack, makeFoe, lostRoom, HERO, secondary, solid, keys, bfs, tileOf, hubOf, get T() { return T; }, prof, setCtl, hurt, aim: () => { const me = myEnt(); return me ? aimState(me) : null; }, app, cfg, ents, Net, dbg, tally, QS, QW, startQuest, openGate, startRoomQuest, get grid() { return GRID; }, get MW() { return MW; }, cam, get roster() { return roster; }, get host() { return iAmHost; } };
 })();
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
