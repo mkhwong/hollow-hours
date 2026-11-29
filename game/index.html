@@ -775,6 +775,13 @@ let REACH = 1;
 function setReach(m) { // the quest's open islands give ranged fighters a longer reach; arenas keep the standard one
   REACH = m; for (const k of ['vesper', 'ilwen', 'bram', 'wren', 'tundra', 'tatter', 'bracken']) { const h = HERO[k]; if (h.r0 === undefined) { h.r0 = h.range; h.s0 = h.srange; } h.range = k === 'wren' ? h.r0 : Math.round(h.r0 * m); h.srange = h.sg.t === 'lob' ? Math.round(h.s0 * m) : h.s0; }
 }
+function warmList() { // every fighter in this room plus, in the quest, every monster and grade
+  const L = new Map(), add = (k, g) => L.set(k + g, [k, g]);
+  add(prof.hero, 0); for (const p of roster) add(p.hero, 0); for (const e of ents.values()) if (!e.q) add(e.hero, 0);
+  if (cfg.quest) { for (const k of ['skel', 'archer']) for (let g = 0; g < 3; g++) add(k, g); add('ghoul', 0); add('imp', 0); add('dog', 0); }
+  return [...L.values()];
+}
+function warmUp(gate) { if (window.V3D && V3D.warm) { V3D.warm(warmList(), gate); if (gate) app.warmT = NOW; } }
 function beginMatch() {
   setReach(1);
   const mp = MAPS[cfg.map | 0] || MAPS[0]; if (ROWS !== mp.rows) setMap(mp.rows); GROUND = mp.ground;
@@ -1847,12 +1854,20 @@ function frameBody(ts) {
   if (app.screen !== 'home') {
     if (Net.nr) syncNet();
     flow(dt);
-    if (app.screen === 'play' && cfg.ph === 1 && myMid === cfg.mid) update(dt);
+    if (app.screen === 'play' && cfg.ph === 1 && myMid === cfg.mid && app.warmMid !== cfg.mid) { app.warmMid = cfg.mid; warmUp(true); }
+    const wp = window.V3D && V3D.progress ? V3D.progress() : null, warming = wp && wp.gate && NOW - (app.warmT || 0) < 25;
+    if (app.screen === 'play' && cfg.ph === 1 && myMid === cfg.mid && !warming) update(dt);
+    app.warm = warming ? wp : null;
     pubT += dt; if (pubT > .075) { pubT = 0; publish(); }
     advT += dt; if (advT > 1.2) { advT = 0; if (Net.code && iAmHost) Net.lobby({ rm: Net.code, hn: prof.name, pc: roster.length + 1, ph: cfg.ph }); else if (Net.code) Net.lobby({ rm: null }); }
   }
   if (app.screen !== 'play') { cam.x += (MW * T / 2 + Math.sin(NOW * .11) * 260 - cam.x) * .02; cam.y += (MH * T / 2 + Math.cos(NOW * .13) * 200 - cam.y) * .02; }
   fxStep(dt); render(dt); uiTick(dt); if (app.screen === 'lobby' && VC.length) drawVersus();
+  if (app.screen === 'play' && app.warm) { const w = app.warm, k = w.total ? clamp(w.done / w.total, 0, 1) : 1; ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(8,8,14,.78)'; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#ece3cc'; ctx.font = "700 20px 'Saira Semi Condensed','Arial Narrow',sans-serif"; ctx.fillText('Preparing fighters', W / 2, H / 2 - 18);
+    ctx.fillStyle = 'rgba(236,227,204,.18)'; ctx.fillRect(W / 2 - 140, H / 2, 280, 8); ctx.fillStyle = '#ff9a50'; ctx.fillRect(W / 2 - 140, H / 2, 280 * k, 8);
+    ctx.font = "600 12px 'Saira Semi Condensed','Arial Narrow',sans-serif"; ctx.fillStyle = 'rgba(236,227,204,.7)'; ctx.fillText(Math.round(k * 100) + '%  ·  drawn once, then the game runs smoothly', W / 2, H / 2 + 28); ctx.restore(); }
+  if (app.screen !== 'play' && window.V3D && V3D.warm && NOW - (app.homeWarm || 0) > 3) { app.homeWarm = NOW; V3D.warm(warmList().concat(app.screen === 'home' ? [['skel', 0], ['archer', 0], ['ghoul', 0], ['imp', 0]] : []), false); }
 }
 
 /* ================= input ================= */
@@ -2061,8 +2076,8 @@ try {
   const tv = new THREE.Vector3(), box = new THREE.Box3();
   const pt = o => { o.getWorldPosition(tv); tv.project(cam); return [((tv.x * .5 + .5) * CW - FX) * PX, ((-tv.y * .5 + .5) * CH - FY) * PX, tv.z]; };
   const M = {}; let refH = 0;
-  let MISS = 0; (function mt() { MISS = 0; requestAnimationFrame(mt); })();
-  const TAU3 = Math.PI * 2, DIRS = 16, PHS = 8, CCW = 130, CCH = 169, CMAX = 800, CACHE = new Map(), TMP = document.createElement('canvas'); TMP.width = CCW; TMP.height = CCH;
+  const TAU3 = Math.PI * 2, DIRS = 16, PHS = 8, CCW = 130, CCH = 169, CMAX = 3000, CACHE = new Map(), TMP = document.createElement('canvas'); TMP.width = CCW; TMP.height = CCH;
+  const QUEUE = [], QSET = new Set(); let MISS = 0, GATE = false, qTotal = 0, qDone = 0;
   async function load(name) {
     const gltf = await new Promise((res, rej) => bytes(GZ[name]).then(b => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(b, '', res, rej), rej));
     const root = new THREE.Group(), m = gltf.scene; root.add(m); root.visible = false; sc.add(root);
@@ -2078,43 +2093,64 @@ try {
   M.vesper = await load('vesper'); refH = M.vesper.h;
   const keys = { vesper: 1 };
   const TINT1 = new THREE.Color(1.15, .5, .45), TINT2 = new THREE.Color(.5, .72, 1.3);
+    const tintTo = (D, gr) => { if (!D.mats) { D.mats = []; D.m.traverse(o => { if (o.isMesh && o.material && o.material.color) D.mats.push([o.material, o.material.color.clone()]); }); }
+      if (gr === (D.gr | 0)) return; D.gr = gr; for (const [mt, c0] of D.mats) { mt.color.copy(c0); if (gr === 1) mt.color.multiply(TINT1); else if (gr === 2) mt.color.multiply(TINT2); if (mt.emissive) mt.emissive.setHex(gr === 1 ? 0x4a0c08 : gr === 2 ? 0x08204a : 0); } };
+    // Render one pose (facing step db, walk step pb, -1 = standing) into a small trimmed canvas with its outline baked in.
+    function renderPose(D, key, gr, db, pb, swing, e, yawLive, phLive) {
+      tintTo(D, gr);
+      const yaw = swing ? yawLive : db * TAU3 / DIRS, ph2 = swing ? phLive : pb < 0 ? .5 : (pb + .5) / PHS;
+      D.root.visible = true; D.root.rotation.y = yaw; D.mix.setTime(ph2 * D.clip.duration); for (const [o, q] of D.lock) o.quaternion.copy(q);
+      if (swing) { const ang = swingAng(1 - e.sw) * SWDIR; for (const [o, q] of D.arms) o.quaternion.copy(q); D.m.updateMatrixWorld(true);
+        const o = D.arms[0][0]; o.parent.getWorldQuaternion(pq); ax.set(1, 0, 0).applyQuaternion(D.root.quaternion).applyQuaternion(pq.invert()); o.quaternion.premultiply(sq.setFromAxisAngle(ax, ang)); }
+      D.hips.position.x = D.h0.x; D.hips.position.z = D.h0.z;
+      const s = refH / D.h * (HEIGHT[key] || 1); D.root.scale.set(s, s, s); D.root.position.set(0, 0, 0);
+      D.root.updateMatrixWorld(true); r.render(sc, cam); D.root.visible = false;
+      const m3 = { L: pt(D.L), R: pt(D.R), H: pt(D.H), B: pt(D.hips) };
+      sg.globalCompositeOperation = 'copy'; sg.drawImage(r.domElement, 0, 0);
+      sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#07060c'; sg.fillRect(0, 0, CW, CH);
+      const k = CCW / CW, o = 1.6 / PX * k, cg = TMP.getContext('2d', { willReadFrequently: true });
+      cg.clearRect(0, 0, CCW, CCH); cg.drawImage(sil, -o, 0, CCW, CCH); cg.drawImage(sil, o, 0, CCW, CCH); cg.drawImage(sil, 0, -o, CCW, CCH); cg.drawImage(sil, 0, o, CCW, CCH); cg.drawImage(r.domElement, 0, 0, CCW, CCH);
+      if (swing) return { cv: TMP, sx: 0, sy: 0, sw: CCW, sh: CCH, m3, f: null, live: true };
+      const a = cg.getImageData(0, 0, CCW, CCH).data; let x0 = CCW, y0 = CCH, x1 = -1, y1 = -1;
+      for (let y = 0; y < CCH; y++) for (let x = 0; x < CCW; x++) if (a[(y * CCW + x) * 4 + 3] > 4) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 < 0) { x0 = y0 = 0; x1 = y1 = 1; }
+      const sw = x1 - x0 + 1, sh = y1 - y0 + 1, cv = document.createElement('canvas'); cv.width = sw; cv.height = sh; cv.getContext('2d').drawImage(TMP, x0, y0, sw, sh, 0, 0, sw, sh);
+      return { cv, sx: x0, sy: y0, sw, sh, m3, f: null };
+    }
+    const put = (ck, C) => { CACHE.set(ck, C); if (CACHE.size > CMAX) CACHE.delete(CACHE.keys().next().value); };
+    // Pre-render every pose of the fighters and monsters a match will use, in a steady stream between frames.
+    (function pump() {
+      MISS = 0; const t0 = performance.now(), budget = GATE ? 40 : 5;
+      while (QUEUE.length && performance.now() - t0 < budget) { const [key, gr, db, pb] = QUEUE.shift(), ck = key + gr + '|' + db + '|' + pb; QSET.delete(ck); qDone++; const D = M[key]; if (!D || CACHE.has(ck)) continue; put(ck, renderPose(D, key, gr, db, pb, false)); }
+      if (!QUEUE.length) { GATE = false; qTotal = qDone = 0; }
+      requestAnimationFrame(pump);
+    })();
     window.V3D = {
       keys,
+      // list: [[key, grade], ...]; gate: hold play until done
+      warm(list, gate) { for (const [key, gr] of list) { if (!GZ[key]) continue; for (let pb = -1; pb < PHS; pb++) for (let db = 0; db < DIRS; db++) { const ck = key + gr + '|' + db + '|' + pb; if (CACHE.has(ck) || QSET.has(ck)) continue; QSET.add(ck); QUEUE.push([key, gr, db, pb]); qTotal++; } }
+        if (gate && QUEUE.length) GATE = true; },
+      progress() { return { gate: GATE, left: QUEUE.length, done: qDone, total: qTotal }; },
+      ready(key) { return !!M[key]; },
     draw(g, key, an, kick, flash) {
       const D = M[key]; if (!D) return false;
-        const e = an.e || an, dir = an.dir, gr = e.grade | 0;
-        if (!D.mats) { D.mats = []; D.m.traverse(o => { if (o.isMesh && o.material && o.material.color) D.mats.push([o.material, o.material.color.clone()]); }); }
-        if (gr !== (D.gr | 0)) { D.gr = gr; for (const [mt, c0] of D.mats) { mt.color.copy(c0); if (gr === 1) mt.color.multiply(TINT1); else if (gr === 2) mt.color.multiply(TINT2); if (mt.emissive) mt.emissive.setHex(gr === 1 ? 0x4a0c08 : gr === 2 ? 0x08204a : 0); } }
+      const e = an.e || an, dir = an.dir, gr = e.grade | 0;
       let want = Math.PI / 2 - dir, cur = e.y3 === undefined ? want : e.y3, d = want - cur;
       d = Math.atan2(Math.sin(d), Math.cos(d)); cur += d * Math.min(1, .35 + (an.moving ? .1 : 0)); e.y3 = cur;
       const ph = an.moving ? (((an.step * .7) / (Math.PI * 2)) % 1 + 1) % 1 : .5;
       const X = -FX * PX, Y = -FY * PX, Wd = CW * PX, Ht = CH * PX, swing = D.arms && e.sw > 0;
-      // Each pose is rendered once into a small canvas and reused: reading the 3D canvas back every frame for every fighter was the big slowdown.
       const db = ((Math.round(cur / (TAU3 / DIRS)) % DIRS) + DIRS) % DIRS, pb = an.moving ? Math.floor(ph * PHS) % PHS : -1, ck = key + gr + '|' + db + '|' + pb;
       let C = swing ? null : CACHE.get(ck);
-      if (!C && !swing && MISS >= 3) { // spread new poses over several frames: borrow the nearest pose already drawn
-        for (let k = 0; k <= DIRS / 2 && !C; k++) for (const dd of k ? [db + k, db - k] : [db]) { const d2 = ((dd % DIRS) + DIRS) % DIRS; C = CACHE.get(key + gr + '|' + d2 + '|' + pb) || CACHE.get(key + gr + '|' + d2 + '|-1'); if (C) break; } }
-      if (!C) { MISS++;
-        const yaw = swing ? cur : db * TAU3 / DIRS, ph2 = swing ? ph : pb < 0 ? .5 : (pb + .5) / PHS;
-        D.root.visible = true; D.root.rotation.y = yaw; D.mix.setTime(ph2 * D.clip.duration); for (const [o, q] of D.lock) o.quaternion.copy(q);
-        if (swing) { const ang = swingAng(1 - e.sw) * SWDIR; for (const [o, q] of D.arms) o.quaternion.copy(q); D.m.updateMatrixWorld(true);
-          const o = D.arms[0][0]; o.parent.getWorldQuaternion(pq); ax.set(1, 0, 0).applyQuaternion(D.root.quaternion).applyQuaternion(pq.invert()); o.quaternion.premultiply(sq.setFromAxisAngle(ax, ang)); }
-        D.hips.position.x = D.h0.x; D.hips.position.z = D.h0.z;
-        const s = refH / D.h * (HEIGHT[key] || 1); D.root.scale.set(s, s, s); D.root.position.set(0, 0, 0);
-        D.root.updateMatrixWorld(true); r.render(sc, cam); D.root.visible = false;
-        const m3 = { L: pt(D.L), R: pt(D.R), H: pt(D.H), B: pt(D.hips) };
-        sg.globalCompositeOperation = 'copy'; sg.drawImage(r.domElement, 0, 0);
-        sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#07060c'; sg.fillRect(0, 0, CW, CH);
-        const cv = swing ? TMP : document.createElement('canvas'); if (!swing) { cv.width = CCW; cv.height = CCH; } const cg = cv.getContext('2d'), k = CCW / CW, o = 1.6 / PX * k;
-        cg.clearRect(0, 0, CCW, CCH); cg.drawImage(sil, -o, 0, CCW, CCH); cg.drawImage(sil, o, 0, CCW, CCH); cg.drawImage(sil, 0, -o, CCW, CCH); cg.drawImage(sil, 0, o, CCW, CCH); cg.drawImage(r.domElement, 0, 0, CCW, CCH);
-        C = { cv, m3, f: null };
-        if (!swing) { CACHE.set(ck, C); if (CACHE.size > CMAX) CACHE.delete(CACHE.keys().next().value); }
-      } else { CACHE.delete(ck); CACHE.set(ck, C); }
+      if (!C && !swing && MISS >= 2) { // not drawn yet: borrow the nearest pose already drawn and queue this one
+        for (let k = 0; k <= DIRS / 2 && !C; k++) for (const dd of k ? [db + k, db - k] : [db]) { const d2 = ((dd % DIRS) + DIRS) % DIRS; C = CACHE.get(key + gr + '|' + d2 + '|' + pb) || CACHE.get(key + gr + '|' + d2 + '|-1'); if (C) break; }
+        if (C && !QSET.has(ck)) { QSET.add(ck); QUEUE.push([key, gr, db, pb]); } }
+      if (!C) { MISS++; C = renderPose(D, key, gr, db, pb, swing, e, cur, ph); if (!swing) put(ck, C); }
       e.m3 = C.m3;
-      const breathe = an.moving ? 0 : Math.sin(an.t * 2.4) * .012, kx = 1 + kick * .04, ky = 1 - kick * .04 + breathe;
-      g.save(); g.scale(kx, ky); g.drawImage(C.cv, X, Y, Wd, Ht);
-      if (flash) { if (!C.f) { const f = document.createElement('canvas'); f.width = CCW; f.height = CCH; const fg = f.getContext('2d'); fg.drawImage(C.cv, 0, 0); fg.globalCompositeOperation = 'source-in'; fg.fillStyle = 'rgba(255,244,232,.75)'; fg.fillRect(0, 0, CCW, CCH); if (!swing) C.f = f; else { g.drawImage(f, X, Y, Wd, Ht); } }
-        if (C.f) g.drawImage(C.f, X, Y, Wd, Ht); }
+      const breathe = an.moving ? 0 : Math.sin(an.t * 2.4) * .012, kx = 1 + kick * .04, ky = 1 - kick * .04 + breathe, sx = Wd / CCW, sy = Ht / CCH;
+      const dx = X + C.sx * sx, dy = Y + C.sy * sy, dw = C.sw * sx, dh = C.sh * sy;
+      g.save(); g.scale(kx, ky); g.drawImage(C.cv, dx, dy, dw, dh);
+      if (flash) { let f = C.f; if (!f) { f = document.createElement('canvas'); f.width = C.sw; f.height = C.sh; const fg = f.getContext('2d'); fg.drawImage(C.cv, C.live ? C.sx : 0, C.live ? C.sy : 0, C.sw, C.sh, 0, 0, C.sw, C.sh); fg.globalCompositeOperation = 'source-in'; fg.fillStyle = 'rgba(255,244,232,.75)'; fg.fillRect(0, 0, C.sw, C.sh); if (!C.live) C.f = f; }
+        g.drawImage(f, dx, dy, dw, dh); }
       g.restore();
       return true;
     }
