@@ -941,6 +941,7 @@ function makeBot(i) {
   let t0 = prof.team === 0 ? 1 : 0, t1 = prof.team === 1 ? 1 : 0; for (const p of roster) p.team ? t1++ : t0++; for (const o of ents.values()) if (o.isBot) o.team ? t1++ : t0++;
   e.team = t1 < t0 ? 1 : 0; ents.set(id, e); respawn(e); return e;
 }
+const SPX = 1.2; // SP pool size: every fighter has 20% more SP than the base bar
 const PVPMAX6 = 6; let PVPMAX = 6; const humans = () => roster.length + 1, botCap = () => { PVPMAX = cfg.rule === 1 ? 2 : PVPMAX6; return cfg.rk === 1 ? 0 : Math.max(0, Math.min(5, PVPMAX - humans())); };
 const teamCount = t => (prof.team === t ? 1 : 0) + roster.filter(p => p.team === t).length;
 function ensureBots() {
@@ -1153,11 +1154,11 @@ function update(dt) {
   if (me && me.mine && me.alive && !dbg.auto) { // run and guard share one stamina bar
     if (me.sta === undefined) me.sta = 1; if (me.sta <= 0) me.tired = true; else if (me.sta > .3) me.tired = false;
     const gDown = (keys.guard || sticks.guard != null) && !app.menu && !(me.frz > 0);
-    if (gDown && !me.gHeld && NOW >= (me.gCd || 0) && !me.tired) { me.guardT = gearGuard(cfg.quest ? GEAR.shield.lv : 0) + (me.hero === 'warden' ? .25 : 0); me.gStart = NOW; me.gCd = NOW + .9; me.sta -= .1; }
+    if (gDown && !me.gHeld && NOW >= (me.gCd || 0) && !me.tired) { me.guardT = gearGuard(cfg.quest ? GEAR.shield.lv : 0) + (me.hero === 'warden' ? .25 : 0); me.gStart = NOW; me.gCd = NOW + .9; me.sta -= .1 / SPX; }
     me.gHeld = gDown; me.guardT = Math.max(0, (me.guardT || 0) - dt);
     const wantG = me.guardT > 0, wantR = (keys.run || keys.dash || sticks.move.run) && ml > .2 && !wantG; let mul = 1; if (me.tired) keys.dash = false;
     if (wantG) { me.guard = .12; me.guardV = .2; mul = .45; }
-    else if (wantR && !me.tired) { me.sta -= .36 * dt * (1 - gearQ('boots') * .04); mul = 1.5; me.dash = .12; me.dashV = .2; me.dashA = kbDir; if (Math.random() < dt * 14) PT.length < 300 && PT.push({ x: me.x + rand(-6, 6), y: me.y + rand(-2, 4), vx: -mx * 40, vy: -my * 40 - 20, life: .4, max: .4, s: rand(3, 6), c: '#8d889c', rot: 0, vr: 0 }); }
+    else if (wantR && !me.tired) { me.sta -= .36 / SPX * dt * (1 - gearQ('boots') * .04); mul = 1.5; me.dash = .12; me.dashV = .2; me.dashA = kbDir; if (Math.random() < dt * 14) PT.length < 300 && PT.push({ x: me.x + rand(-6, 6), y: me.y + rand(-2, 4), vx: -mx * 40, vy: -my * 40 - 20, life: .4, max: .4, s: rand(3, 6), c: '#8d889c', rot: 0, vr: 0 }); }
     else me.sta = Math.min(1, me.sta + (ml < .1 ? .5 : .2) * dt);
     me.sta = Math.max(0, me.sta); mx *= mul; my *= mul;
   }
