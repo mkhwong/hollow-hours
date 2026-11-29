@@ -1137,7 +1137,7 @@ function update(dt) {
     me.gHeld = gDown; me.guardT = Math.max(0, (me.guardT || 0) - dt);
     const wantG = me.guardT > 0, wantR = (keys.run || keys.dash || sticks.move.run) && ml > .2 && !wantG; let mul = 1; if (me.tired) keys.dash = false;
     if (wantG) { me.guard = .12; me.guardV = .2; mul = .45; }
-    else if (wantR && !me.tired) { me.sta -= .36 * dt; mul = 1.5; me.dash = .12; me.dashV = .2; me.dashA = kbDir; if (Math.random() < dt * 14) PT.length < 300 && PT.push({ x: me.x + rand(-6, 6), y: me.y + rand(-2, 4), vx: -mx * 40, vy: -my * 40 - 20, life: .4, max: .4, s: rand(3, 6), c: ['#a89a84', '#cfe6ff', '#ffd98a'][dashTier(me) - 1], rot: 0, vr: 0 }); }
+    else if (wantR && !me.tired) { me.sta -= .36 * dt; mul = 1.5; me.dash = .12; me.dashV = .2; me.dashA = kbDir; if (Math.random() < dt * 14) PT.length < 300 && PT.push({ x: me.x + rand(-6, 6), y: me.y + rand(-2, 4), vx: -mx * 40, vy: -my * 40 - 20, life: .4, max: .4, s: rand(3, 6), c: '#8d889c', rot: 0, vr: 0 }); }
     else me.sta = Math.min(1, me.sta + (ml < .1 ? .5 : .2) * dt);
     me.sta = Math.max(0, me.sta); mx *= mul; my *= mul;
   }
@@ -1750,17 +1750,13 @@ function drawBush(p) {
   ctx.globalAlpha = 1;
 }
 const order = [];
-const dashTier = e => { const lv = (e && e.bootsLv) || GEAR.boots.lv; return lv >= 7 ? 3 : lv >= 4 ? 2 : 1; }; // boots grade picks the dash effect: dust, gust, comet
-function drawDash(e) { // ">" chevrons racing ahead of a dashing fighter; boots grade sets how many and their colour
-  const tier = dashTier(e), k = Math.min(1, e.dashV / .15), t = NOW * 3.2 + e.x * .01, n = tier, C = [['214,222,232', '255,255,255'], ['120,200,255', '235,248,255'], ['255,176,60', '255,244,200']][tier - 1];
-  ctx.save(); ctx.translate(e.x, e.y - 26); ctx.scale(1, .85); ctx.rotate(e.dashA); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (tier === 3) { const hg = ctx.createRadialGradient(40, 0, 4, 40, 0, 70); hg.addColorStop(0, 'rgba(255,220,130,' + (.28 * k) + ')'); hg.addColorStop(1, 'rgba(255,190,90,0)'); ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(40, 0, 70, 0, TAU); ctx.fill(); }
-  for (let i = 0; i < n; i++) { const ph = (t + i / n) % 1, x = 30 + ph * (26 + tier * 12), h = (26 - ph * 8) * (tier === 1 ? .8 : 1), d = h * .62, al = k * Math.sin(Math.min(1, ph * 4) * Math.PI / 2) * (1 - ph * ph);
-    const path = () => { ctx.beginPath(); ctx.moveTo(x - d, -h); ctx.lineTo(x, 0); ctx.lineTo(x - d, h); };
-    path(); ctx.strokeStyle = 'rgba(7,6,12,' + (al * .45) + ')'; ctx.lineWidth = 9 + tier; ctx.stroke();
-    path(); ctx.strokeStyle = 'rgba(' + C[0] + ',' + al + ')'; ctx.lineWidth = 6 + tier; ctx.stroke();
-    path(); ctx.strokeStyle = 'rgba(' + C[1] + ',' + (al * .95) + ')'; ctx.lineWidth = 2.5; ctx.stroke(); }
-  for (let i = 0; i < tier * 2; i++) { const ph = (t * 1.6 + i * .31) % 1, side = i % 2 ? 1 : -1, y = side * (16 + (i >> 1) * 7), x = 10 - ph * 80; ctx.strokeStyle = 'rgba(' + C[1] + ',' + (k * (1 - ph) * .6) + ')'; ctx.lineWidth = 2.4 - ph; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 22 - ph * 12, y + side * 3); ctx.stroke(); }
+function drawDash(e) { // a bow wave of air ahead of a dashing fighter, with streaks peeling back past the shoulders
+  const k = Math.min(1, e.dashV / .15), a = e.dashA, t = NOW * 6 + e.x * .01; ctx.save(); ctx.translate(e.x, e.y - 26); ctx.scale(1, .85); ctx.rotate(a); ctx.lineCap = 'round';
+  const gr = ctx.createRadialGradient(6, 0, 30, 6, 0, 54); gr.addColorStop(0, 'rgba(190,225,255,0)'); gr.addColorStop(.75, 'rgba(190,225,255,' + (.38 * k) + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(6, 0); ctx.arc(6, 0, 54, -.95, .95); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,' + (k * .95) + ')'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(6, 0, 48, -.8 + Math.sin(t * 2) * .06, .8 + Math.sin(t * 2.6) * .06); ctx.stroke();
+  for (let i = 0; i < 3; i++) { const ph = (t + i / 3) % 1, r = 46 - ph * 22, sp = .9 - ph * .2; ctx.strokeStyle = 'rgba(214,236,255,' + (k * (1 - ph) * .75) + ')'; ctx.lineWidth = 4 - ph * 2.5; ctx.beginPath(); ctx.arc(6, 0, r, -sp, sp); ctx.stroke(); }
+  for (let i = 0; i < 8; i++) { const ph = (t * 1.5 + i * .29) % 1, side = i % 2 ? 1 : -1, y = side * (20 + (i >> 1) * 7), x = 36 - ph * 96; ctx.strokeStyle = 'rgba(226,242,255,' + (k * (1 - ph) * .8) + ')'; ctx.lineWidth = 2.6 - ph; ctx.beginPath(); ctx.moveTo(x, y + side * ph * 10); ctx.lineTo(x - 26 - ph * 14, y + side * (ph * 10 + 5)); ctx.stroke(); }
   ctx.restore();
 }
 function faceDir(e) {
@@ -2288,7 +2284,7 @@ const GEAR = {
   weapon: { name: 'Weapon', lv: 9, icon: '<svg viewBox="0 0 48 48"><path d="M36 6 42 6 42 12 20 34 14 28z" fill="#c9ced9" stroke="#07060c" stroke-width="3" stroke-linejoin="round"/><path d="M38 9 18 29" stroke="#fff" stroke-width="1.5" opacity=".7"/><path d="M10 26 22 38M16 32l-8 8" stroke="#07060c" stroke-width="7" stroke-linecap="round"/><path d="M10 26 22 38" stroke="#d9b25f" stroke-width="4" stroke-linecap="round"/><path d="M16 32l-8 8" stroke="#7a5233" stroke-width="4" stroke-linecap="round"/></svg>',
     info: () => 'Standard attack, reload and cooldowns. Higher grades will add damage, speed or shorter cooldowns.' },
   boots: { name: 'Boots', lv: 9, icon: '<svg viewBox="0 0 48 48"><path d="M14 6h12v20l12 6c3 1.5 4 4 4 7v3H8V30c0-2 2-4 4-5z" fill="#6b4a32" stroke="#07060c" stroke-width="3" stroke-linejoin="round"/><path d="M8 38h34" stroke="#d9b25f" stroke-width="3"/><path d="M14 12h12" stroke="#3d2a1d" stroke-width="3"/><path d="M2 20c5-3 8-3 10 0M0 28c5-3 7-3 9 0" stroke="#bfe4ff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>',
-    info: lv => 'Double-tap a direction to dash. Arrows race ahead of you by grade: Lv 1-3 one white arrow, Lv 4-6 two blue, Lv 7-9 three gold. Yours: ' + (lv >= 7 ? 'three gold' : lv >= 4 ? 'two blue' : 'one white') + '.' }
+    info: () => 'Double-tap a direction to dash with a wind trail. Higher grades will change the dash and its effect.' }
 };
 function gearGuard(lv) { return Math.max(.25, .5 + ((lv || GEAR.shield.lv) - 9) * .06); } // level 9 = 0.5 s, today's guard
 function buildGear() { const box = $('gearList'); box.textContent = '';
