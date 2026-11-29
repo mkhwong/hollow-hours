@@ -662,7 +662,7 @@ const HERO = {
   tatter: { name: 'Tatter', role: 'Pirate otter', sec: { t: 'knives', name: 'Knives', cd: 5 }, hp: 120, speed: 212, reload: .6, cd: .2, atk: 'o', range: 270, psp: 900, sup: 'S', srange: 370, need: 90, gw: .05, sg: { t: 'wedge', R: 380, w: .05 }, pips: [4, 3, 3],
     info: ['Rapid fire: quick three-shot bursts that hit lightly but never stop coming.', 'Reel In: a hook that drags a fighter to you.', 'Homing Knives: spin out two knives that curve out left and right, then home in on the nearest enemy for 28 each and slow it. Ready every 5 seconds.'] },
   bracken: { name: 'Bracken', role: 'Apothecary', sec: { t: 'jars', name: '3 Jars', cd: 8 }, hp: 85, speed: 205, reload: 1.4, cd: .5, atk: 'a', lob: 62, range: 240, psp: 520, sup: 'A', srange: 330, need: 110, gw: .1, sg: { t: 'lob', R: 145 }, pips: [2, 3, 3],
-    info: ['Lobs a potion flask over walls; it bursts where it lands for up to 19 on everyone close.', 'Witchbrew: lobs one huge jar that bursts over a wide area and leaves a bubbling acid pool for 4.5 seconds, burning enemies inside for 10 every half second.', 'Three Jars: lob three flasks at once in a spread, each bursting for up to 19 and slowing everyone caught for 1 second. Ready every 8 seconds.'] },
+    info: ['Lobs a potion flask over walls; it bursts where it lands for up to 19 on everyone close.', 'Witchbrew: lobs one huge jar that bursts over a wide area and leaves a bubbling acid pool for 4.5 seconds, burning enemies inside for 10 every half second.', 'Three Jars: lob three flasks at once in a spread, each bursting for up to 19 and gluing everyone caught in sticky goo for 1 second: they move at a third of their speed and attack half as fast. Ready every 8 seconds.'] },
   skel: { name: 'Skeleton', role: 'Pawn', hp: 55, speed: 175, reload: 1.2, cd: 1, atk: 'c', range: 95, psp: 9999, need: 1e9, pips: [0, 0, 0], info: ['', ''] },
   archer: { name: 'Bone Archer', role: 'Pawn', hp: 40, speed: 160, reload: .8, cd: .75, atk: 'r', range: 400, psp: 520, need: 1e9, pips: [0, 0, 0], info: ['', ''] },
   slime: { name: 'Slime', role: 'Pawn', hp: 30, speed: 150, reload: 9, cd: 9, atk: 'x', range: 1, psp: 9999, need: 1e9, pips: [0, 0, 0], info: ['', ''] },
@@ -923,7 +923,7 @@ function spawnShot(e, ev) {
   else if (k === 'U' || k === 'P') { GR.push({ owner: id, team, sx: x, sy: y - 20, tx: clamp(num(ev[5], x), 0, MW * T), ty: clamp(num(ev[6], y), 0, MH * T), t: 0, dur: k === 'U' ? .5 : .7, R: k === 'U' ? 95 : 100, dmg: k === 'U' ? 8 : 6, slow: 0, ice: false, stun: k === 'U', fire: k === 'P' }); sfx('v', x, y); }
   else if (k === 'a' || k === 'A') { const big = k === 'A'; GR.push({ owner: id, team, sx: x, sy: y, tx: clamp(num(ev[5], x), 0, MW * T), ty: clamp(num(ev[6], y), 0, MH * T), t: 0, dur: big ? .7 : .5, R: big ? 145 : 62, dmg: big ? 12 : 19, slow: 0, ice: false, fire: big, acid: true }); sfx('w', x, y); }
   else if (k === 'Y') { GR.push({ owner: id, team, sx: x, sy: y - 20, tx: clamp(num(ev[5], x), 0, MW * T), ty: clamp(num(ev[6], y), 0, MH * T), t: 0, dur: .6, R: 150, dmg: 24, slow: 2, ice: true }); sfx('i', x, y); }
-  else if (k === 'q') { const tx = num(ev[5], x), ty = num(ev[6], y), d = Math.hypot(tx - x, ty - y), an = Math.atan2(ty - y, tx - x); [-.42, 0, .42].forEach((o, i) => later(i * .09, () => { GR.push({ owner: id, team, sx: x, sy: y - 20, tx: clamp(x + Math.cos(an + o) * d, 0, MW * T), ty: clamp(y + Math.sin(an + o) * d, 0, MH * T), t: 0, dur: .5, R: 62, dmg: 19, slow: 1, ice: false, acid: true }); sfx('w', x, y); })); }
+  else if (k === 'q') { const tx = num(ev[5], x), ty = num(ev[6], y), d = Math.hypot(tx - x, ty - y), an = Math.atan2(ty - y, tx - x); [-.42, 0, .42].forEach((o, i) => later(i * .09, () => { GR.push({ owner: id, team, sx: x, sy: y - 20, tx: clamp(x + Math.cos(an + o) * d, 0, MW * T), ty: clamp(y + Math.sin(an + o) * d, 0, MH * T), t: 0, dur: .5, R: 62, dmg: 19, slow: 1, ice: false, acid: true, goo: true }); sfx('w', x, y); })); }
   else if (k === 'J') { for (const o of [-.2, 0, .2]) bullet(id, team, x, y, a + o, { sp: 660, dmg: 20, r: 11, range: HERO.ilwen.range, kind: 1, pierce: true }); glowAt(GL.gold, x, y - 30, 44, .2); sfx('i', x, y); sfx('nova', x, y); }
   else if (k === 'N') { for (const sd of [-1, 1]) bullet(id, team, x, y, a + sd * 1.05, { sp: 520, dmg: 28, r: 8, range: 620, kind: 8, pierce: false, home: sd, slow: 1 }); sfx('s', x, y); glowAt(GL.white, x, y, 30, .15); }
   else if (k === 'I') { const c = { owner: id, team, x, y, t: 0, dur: 5, R: 88 }; IC.push(c); e.kick = .4;
@@ -1012,13 +1012,13 @@ function stepMine(e, dt, mx, my) {
   if (!e.alive) { e.respawnT -= dt; if (e.respawnT <= 0) respawn(e); return; }
   if (e.frz > 0) { e.frz -= dt; mx = my = 0; e.dash = 0; } if (e.stn > 0) e.stn -= dt;
   if (e.haste > 0) { e.haste -= dt; if (Math.random() < dt * 14) glowAt(GL.acid, e.x + rand(-8, 8), e.y - rand(4, 30), 10, .35, -30); }
-  const h = HERO[e.hero], sp = (e.spd || h.speed) * (e.slow > 0 ? .55 : 1) * (e.haste > 0 ? 1.45 : 1), px = e.x, py = e.y, dec = Math.pow(.003, dt);
+  e.goo = (e.goo || 0) - dt; const h = HERO[e.hero], sp = (e.spd || h.speed) * (e.slow > 0 ? (e.goo > 0 ? .35 : .55) : 1) * (e.haste > 0 ? 1.45 : 1), px = e.x, py = e.y, dec = Math.pow(.003, dt);
   moveEnt(e, (mx * sp + e.kx) * dt, (my * sp + e.ky) * dt); e.kx *= dec; e.ky *= dec;
   if (IC.length && !e.leap) for (const c of IC) { if (!iceFoe(c, e.id, e.team)) continue; const dx = e.x - c.x, dy = e.y - c.y, d = Math.hypot(dx, dy) || 1, pd = Math.hypot(px - c.x, py - c.y);
     if (pd >= c.R && d < c.R + e.r) { e.x = c.x + dx / d * (c.R + e.r); e.y = c.y + dy / d * (c.R + e.r); collide(e); }
     else if (pd < c.R && d > c.R - e.r) { const k = Math.max(0, c.R - e.r); e.x = c.x + dx / d * k; e.y = c.y + dy / d * k; collide(e); } }
   e.vx = (e.x - px) / dt; e.vy = (e.y - py) / dt; e.tx = e.x; e.ty = e.y;
-  e.cd -= dt; e.inv -= dt; e.rv -= dt; e.slow -= dt; e.scd = (e.scd || 0) - dt; e.guard = (e.guard || 0) - dt; e.dash = (e.dash || 0) - dt;
+  e.cd -= e.goo > 0 ? dt * .5 : dt; e.inv -= dt; e.rv -= dt; e.slow -= dt; e.scd = (e.scd || 0) - dt; e.guard = (e.guard || 0) - dt; e.dash = (e.dash || 0) - dt;
   if (e.ammo < 3) e.ammo = Math.min(3, e.ammo + dt / h.reload);
   if (!e.q && !cfg.quest && NOW - e.lastHit > 5 && e.hp < h.hp) e.hp = Math.min(h.hp, e.hp + 4 * dt);
   while (e.sh.length && NOW - e.sh[0].t > .9) e.sh.shift();
@@ -1080,7 +1080,7 @@ function update(dt) {
     if (gone) { B[i] = B[B.length - 1]; B.pop(); }
   }
   for (let i = GR.length - 1; i >= 0; i--) { const g = GR[i]; g.t += dt; if (g.t >= g.dur) { if (g.fire) { FIRE.push({ x: g.tx, y: g.ty, R: g.R, t: 0, dur: g.acid ? 4.5 : 4, dps: g.acid ? 10 : 8, acid: !!g.acid, owner: g.owner, team: g.team, tk: new Map() }); shards(g.tx, g.ty, g.acid ? ['#8fe36a', '#d6ff9a', '#3f6b3a'] : ['#ff7b39', '#ffcf3a', '#5a4a3a'], 18, 260); glowAt(g.acid ? GL.acid : GL.ember, g.tx, g.ty, g.R * 1.8, .4); sfx('boom', g.tx, g.ty); }
-      else if (g.acid) { blast(g.tx, g.ty, g.R, g.dmg, g.owner, g.team, g.slow || 0, false); shards(g.tx, g.ty, ['#8fe36a', '#d6ff9a', '#e8fff0'], 10, 200); glowAt(GL.acid, g.tx, g.ty, g.R * 1.6, .3); }
+      else if (g.acid) { blast(g.tx, g.ty, g.R, g.dmg, g.owner, g.team, g.slow || 0, false); if (g.goo) for (const o of ents.values()) if (o.mine && o.alive && hostile(g.owner, g.team, o) && Math.hypot(o.x - g.tx, o.y - g.ty) < g.R + o.r) { o.goo = 1; o.slow = Math.max(o.slow, 1); if (TX.length < 40) TX.push({ x: o.x, y: o.y - 96, v: 'SLOWED', life: .7 }); } shards(g.tx, g.ty, ['#8fe36a', '#d6ff9a', '#e8fff0'], 10, 200); glowAt(GL.acid, g.tx, g.ty, g.R * 1.6, .3); }
       else { blast(g.tx, g.ty, g.R, g.dmg, g.owner, g.team, g.slow, g.ice); if (g.stun) { glowAt(GL.white, g.tx, g.ty, g.R * 2.2, .35); for (const o of ents.values()) if (o.mine && o.alive && (o.inv <= 0 || o.boss) && !o.leap && hostile(g.owner, g.team, o) && Math.hypot(o.x - g.tx, o.y - g.ty) < g.R + o.r) { if (o.boss) { if (NOW < (o.stImm || 0)) { TX.push({ x: o.x, y: o.y - 110, v: 'RESIST', life: .7 }); continue; } o.stImm = NOW + 5; o.dash = 0; o.frz = Math.max(o.frz || 0, .9); o.stn = .9; } else { o.frz = Math.max(o.frz || 0, 1.3); o.stn = 1.3; } TX.push({ x: o.x, y: o.y - (o.boss ? 110 : 80), v: 'STUNNED', life: .8 }); } } }
       GR.splice(i, 1); } }
   for (let i = FIRE.length - 1; i >= 0; i--) { const z = FIRE[i]; z.t += dt; if (z.t >= z.dur) { FIRE.splice(i, 1); continue; }
@@ -1626,6 +1626,8 @@ function drawEnt(e, me) {
   const rel = e === me ? 0 : (me && !hostile(me.id, me.team, e)) ? 1 : 2, col = REL[rel], U = 1 / zoom, inB = bushAt(e.x, e.y);
   const SC = e.sc || 1; if (e.grade) { const gc = e.grade === 1 ? '255,90,70' : '90,160,255', gr = ctx.createRadialGradient(e.x, fy, 2, e.x, fy, 34); gr.addColorStop(0, 'rgba(' + gc + ',' + (.5 + Math.sin(NOW * 5 + e.ph) * .15) + ')'); gr.addColorStop(1, 'rgba(' + gc + ',0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(e.x, fy, 34, 15, 0, 0, TAU); ctx.fill(); }
   ctx.fillStyle = 'rgba(0,0,0,.36)'; ctx.beginPath(); ctx.ellipse(e.x, fy, 19 * SC, 7 * SC, 0, 0, TAU); ctx.fill();
+  if (e.slow > 0 && e.alive) { const gc = e.goo > 0 || !e.mine ? '143,227,106' : '157,200,255'; ctx.fillStyle = 'rgba(' + gc + ',.42)'; ctx.beginPath(); ctx.ellipse(e.x, fy, 27 * SC, 10 * SC, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(' + gc + ',.9)'; ctx.lineWidth = 2; ctx.stroke();
+    for (let i = 0; i < 4; i++) { const ph = (NOW * 1.3 + i * .25 + e.ph) % 1, bx = e.x + Math.sin(i * 2.4 + e.ph) * 16 * SC, by = fy - ph * 26; ctx.globalAlpha = 1 - ph; ctx.fillStyle = 'rgb(' + gc + ')'; ctx.beginPath(); ctx.arc(bx, by, 3.2 * (1 - ph * .5), 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }
   ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.globalAlpha = .85; ctx.stroke(); ctx.globalAlpha = 1;
   let al = 1; if (inB) al = .62; if (e.inv > 0 && Math.floor(NOW * 16) % 2) al *= .45;
   ctx.save(); ctx.translate(e.x, fy - bob - (e.jz || 0)); ctx.scale(HS * SC, HS * SC); ctx.globalAlpha = al;
