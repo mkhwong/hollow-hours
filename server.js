@@ -111,6 +111,7 @@ async function account(u) {
   a.name = u.name; return a;
 }
 function save(email, a) { store('put', { email, name: a.name, shield: a.shield, weapon: a.weapon, boots: a.boots, drops: a.drops }).catch(e => console.error('[accounts] write failed:', e.message)); }
+if (ACC_URL) store('get', { email: 'startup-check' }).then(j => console.log('[accounts] sheet reachable:', JSON.stringify(j))).catch(e => console.error('[accounts] sheet NOT reachable:', e.message));
 const gearOf = a => ({ shield: a.shield, weapon: a.weapon, boots: a.boots });
 
 // ── http ──
