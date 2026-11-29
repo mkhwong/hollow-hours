@@ -48,8 +48,11 @@
   function signedIn(user) {
     me = user; const g = $('gate'); if (g) g.remove();
     const n = $('nameIn'); if (n && (!n.value || /^Wanderer\d*$/.test(n.value))) { n.value = user.name; n.dispatchEvent(new Event('change')); }
-    badge(); connect();
+    badge(); connect(); loadGear();
   }
+  // gear saved to the player's account (Google sign-in only); the game listens for 'hh-gear'
+  async function loadGear() { try { const j = await (await fetch('/api/gear')).json(); dispatchEvent(new CustomEvent('hh-gear', { detail: j })); } catch (e) {} }
+  window.hhLoot = async boss => { const r = await fetch('/api/loot', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ boss: !!boss }) }); return r.ok ? r.json() : null; };
   function badge() {
     let w = $('who'); if (!w) { w = document.createElement('div'); w.id = 'who'; document.body.append(w); }
     w.textContent = '';

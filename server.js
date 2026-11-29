@@ -8,6 +8,8 @@
 //   OWNER_EMAILS          comma-separated Google emails that may open /admin (the login monitor)
 //   SESSION_SECRET        any long random string, so sign-ins survive a restart
 //   ALLOW_GUESTS          "0" to require Google sign-in (default: guests allowed)
+//   ACCOUNTS_URL          the Apps Script web app on the "Hollow Hours — Accounts" sheet (stores each Google player's gear)
+//   ACCOUNTS_KEY          the shared key written at the top of that script. Without both, gear is kept in memory only.
 'use strict';
 const http = require('node:http');
 const path = require('node:path');
@@ -89,6 +91,28 @@ if (sheet.status === 'connecting') connectSheet().catch(e => { sheet.status = 'e
 setInterval(() => flush().catch(() => {}), 20e3).unref();
 const device = ua => { ua = String(ua || ''); const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Other'; const br = /Edg\//.test(ua) ? 'Edge' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /FxiOS|Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : ''; return (os + ' ' + br).trim(); };
 
+// ── player accounts: gear saved per Google email, in the owner's sheet through an Apps Script web app ──
+const ACC_URL = process.env.ACCOUNTS_URL || '', ACC_KEY = process.env.ACCOUNTS_KEY || '';
+const accounts = new Map();           // email → { name, shield, weapon, boots, drops, lastLoot, day, dayN }
+const SLOTS = ['shield', 'weapon', 'boots'];
+async function store(op, body) {
+  if (!ACC_URL) return null;
+  const r = await fetch(ACC_URL, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ key: ACC_KEY, op, ...body }), redirect: 'follow' });
+  const j = await r.json(); if (j.error) throw new Error(j.error); return j;
+}
+async function account(u) {
+  const email = u.email.toLowerCase(); let a = accounts.get(email);
+  if (!a) {
+    let row = null; try { row = (await store('get', { email }))?.account || null; } catch (e) { console.error('[accounts] read failed:', e.message); }
+    a = { name: u.name, shield: 1, weapon: 1, boots: 1, drops: 0, lastLoot: 0, day: '', dayN: 0 };
+    if (row) for (const k of SLOTS) a[k] = Math.max(1, Math.min(9, +row[k] || 1)), a.drops = +row.drops || 0;
+    accounts.set(email, a); if (!row) save(email, a);
+  }
+  a.name = u.name; return a;
+}
+function save(email, a) { store('put', { email, name: a.name, shield: a.shield, weapon: a.weapon, boots: a.boots, drops: a.drops }).catch(e => console.error('[accounts] write failed:', e.message)); }
+const gearOf = a => ({ shield: a.shield, weapon: a.weapon, boots: a.boots });
+
 // ── http ──
 const app = express();
 app.disable('x-powered-by');
@@ -105,6 +129,19 @@ app.post('/api/login/google', async (req, res) => {
     setSession(res, user); record({ ev: 'login', name: user.name, email: user.email, kind: 'google', ua: device(req.headers['user-agent']), ip: ipOf(req) });
     res.json({ user: publicUser(user) });
   } catch (e) { res.status(401).json({ error: 'Google sign-in failed. Try again.' }); }
+});
+app.get('/api/gear', async (req, res) => {
+  const u = userOf(req); if (!u || u.kind !== 'google') return res.json({ saved: false });
+  try { res.json({ saved: true, gear: gearOf(await account(u)) }); } catch (e) { res.json({ saved: false }); }
+});
+app.post('/api/loot', async (req, res) => {
+  const u = userOf(req); if (!u || u.kind !== 'google') return res.status(401).json({ error: 'Sign in with Google to keep gear.' });
+  const a = await account(u), now = Date.now(), day = new Date().toISOString().slice(0, 10);
+  if (a.day !== day) { a.day = day; a.dayN = 0; }
+  if (now - a.lastLoot < 8000 || a.dayN >= 60) return res.json({ gear: gearOf(a), slot: null }); // one drop per 8 s and 60 a day
+  const open = SLOTS.filter(k => a[k] < 9); if (!open.length) return res.json({ gear: gearOf(a), slot: null });
+  const slot = open[crypto.randomInt(open.length)]; a[slot]++; a.drops++; a.lastLoot = now; a.dayN++;
+  save(u.email.toLowerCase(), a); res.json({ gear: gearOf(a), slot });
 });
 app.post('/api/login/guest', (req, res) => {
   if (!ALLOW_GUESTS) return res.status(403).json({ error: 'Guest play is switched off. Sign in with Google.' });
@@ -170,5 +207,5 @@ wss.on('connection', (ws, req) => {
 });
 setInterval(() => { for (const c of clients.values()) { if (!c.alive) { c.ws.terminate(); continue; } c.alive = false; try { c.ws.ping(); } catch {} } }, 25e3).unref();
 
-server.listen(PORT, () => console.log(`Hollow Hours on :${PORT} — Google sign-in ${CLIENT_ID ? 'on' : 'off'}, guests ${ALLOW_GUESTS ? 'on' : 'off'}, owners: ${OWNERS.length}, record: ${sheet.status}`));
+server.listen(PORT, () => console.log(`Hollow Hours on :${PORT} — Google sign-in ${CLIENT_ID ? 'on' : 'off'}, guests ${ALLOW_GUESTS ? 'on' : 'off'}, owners: ${OWNERS.length}, record: ${sheet.status}, accounts: ${ACC_URL ? 'sheet' : 'memory'}`));
 module.exports = { server };
