@@ -72,8 +72,8 @@ p{margin:0;line-height:1.4}
 #heroInfo{font-size:14px;line-height:1.4;background:var(--panel);border:1px solid var(--line);padding:10px 12px}
 #heroInfo b{color:var(--ember)}
 #heroInfo p{margin:0 0 8px}#heroInfo p:last-child{margin:0}#heroInfo em{font-style:normal;font-weight:700;color:var(--bone)}
-#openList{height:352px;overflow:auto;gap:4px;align-content:start;flex-shrink:0}#openList .item{grid-template-columns:1fr auto auto;gap:0 10px;padding:5px 10px;font-size:14px;border-left-color:var(--ember)}#openList .item small{grid-row:1;grid-column:2;font-size:10.5px}#openList .item b{font-size:16px;grid-column:3}
-@media (max-width:900px),(max-height:520px){#openList{height:auto;max-height:352px}}#openList .empty{font-size:12.5px;color:var(--dim);background:var(--panel);border:1px dashed var(--line);padding:9px 11px;line-height:1.4}#openCount{color:var(--ember)}
+#openList{height:300px;overflow-y:scroll;gap:4px;align-content:start;flex-shrink:0;padding-right:6px;scrollbar-width:thin;scrollbar-color:#d9b25f rgba(236,227,204,.1)}#openList::-webkit-scrollbar{width:8px}#openList::-webkit-scrollbar-track{background:rgba(236,227,204,.08)}#openList::-webkit-scrollbar-thumb{background:#d9b25f;border-radius:4px}#openList .item{flex-shrink:0;grid-template-columns:1fr auto auto auto;cursor:pointer;gap:0 10px;padding:5px 10px;font-size:14px;border-left-color:var(--ember)}#openList .item small{grid-row:1;grid-column:2;font-size:10.5px}#openList .item b{font-size:16px;grid-column:3}#openList .item i{grid-column:4;font-style:normal;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#1a1408;background:linear-gradient(#ffe29a,#e8b04a);padding:4px 9px;border-radius:3px}#openList .item:hover{border-color:var(--ember)}
+@media (max-width:900px),(max-height:520px){#openList{height:auto;max-height:300px}}#openList .empty{font-size:12.5px;color:var(--dim);background:var(--panel);border:1px dashed var(--line);padding:9px 11px;line-height:1.4}#openCount{color:var(--ember)}#openMore{display:block;font-size:11px;color:var(--dim);text-align:right;margin-top:3px;letter-spacing:.04em}#openMore:empty{display:none}
 .lb-info .note{font-size:12.5px;line-height:1.4;max-height:24vh;overflow:auto}
 .cta{font-family:var(--display);font-size:22px;letter-spacing:.05em;background:var(--ember);color:#1a120a;padding:14px 18px;text-transform:uppercase}
 .cta:active:not(:disabled){transform:translateY(1px)}
@@ -265,7 +265,7 @@ p{margin:0;line-height:1.4}
       <div class="lb-feat"><span id="featRole"></span><strong id="featName"></strong><div class="pips" id="featPips"></div></div>
     </section>
     <aside class="lb-info">
-      <div id="openWrap"><h3>Rooms waiting <span id="openCount"></span></h3><div class="list" id="openList"></div></div>
+      <div id="openWrap"><h3>Rooms waiting <span id="openCount"></span></h3><div class="list" id="openList"></div><small id="openMore"></small></div>
       <h3>Skills</h3>
       <div id="infoSlot"><div id="heroInfo"></div></div>
       <div hidden><div class="seg" id="ctlSeg" aria-label="Controls"><button type="button" data-c="0">Modern</button><button type="button" data-c="1">Classic keys</button></div>
@@ -842,11 +842,16 @@ function applyState(e, s, sh, kb, valid) {
 }
 function upsert(id, name, hero, team, bot) { let e = ents.get(id); if (!e) { e = newEnt(id, false); ents.set(id, e); } e.name = name; e.hero = hero; e.team = team; e.isBot = bot; e.seen = NOW; return e; }
 
+function rekey(from, to) { // the room link came back under a new peer id: keep playing as the same fighter
+  const e = ents.get(from); if (!e || from === to || ents.has(to)) return; ents.delete(from); e.id = to; ents.set(to, e);
+  for (const b of B) if (b.owner === from) b.owner = to; for (const z of [...SW, ...GR, ...NV, ...FIRE, ...IC]) if (z.owner === from) z.owner = to;
+  if (hostId === from) hostId = to; }
+function selfHeal() { if (app.screen !== 'play' || !Net.id || ents.has(Net.id)) return; const o = [...ents.values()].find(e => e.mine && !e.isBot && !e.q); if (o) rekey(o.id, Net.id); }
 function syncNet() {
   const ps = Net.peers(); roster = []; let maxJt = 0;
   for (const p of ps) {
     if (p.kind !== 'viewer') continue;
-    if (p.isMe && p.sameTab) { Net.id = p.peer; continue; }
+    if (p.isMe && p.sameTab) { if (Net.id && Net.id !== p.peer) rekey(Net.id, p.peer); Net.id = p.peer; continue; }
     const pr = p.presence; if (!pr || typeof pr.n !== 'string') continue;
     const jt = num(pr.jt, 0); if (jt > maxJt) maxJt = jt;
     roster.push({ id: p.peer, name: clean(pr.n) || 'Someone', hero: HK[pr.h] || 'vesper', team: cfg.quest ? 0 : pr.tm ? 1 : 0, jt, pr });
@@ -2031,12 +2036,12 @@ function roomsTick() {
   if (!Net.ns) { if (roomsTick.sig !== 'off') { roomsTick.sig = 'off'; box.innerHTML = '<div class="empty">Room list shows here when the page is opened from Claude while signed in.</div>'; $('openCount').textContent = ''; } return; }
   const seen = new Map(); for (const p of Net.ns.peers()) { const pr = p.presence; if (!pr || typeof pr.rm !== 'string' || !/^[a-z0-9]{4}$/.test(pr.rm) || (p.isMe && p.sameTab)) continue; if ((pr.ph | 0) !== 0) continue; seen.set(pr.rm, { hn: clean(pr.hn || '') || 'Someone', pc: clamp(pr.pc | 0, 1, 99), ph: pr.ph | 0 }); }
   const sig = JSON.stringify([...seen]); if (sig === roomsTick.sig) return; roomsTick.sig = sig;
-  box.textContent = ''; $('openCount').textContent = seen.size ? '· ' + seen.size : ''; if (!seen.size) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'No rooms waiting right now. Create one and share the code.'; box.append(d); }
-  for (const [code, r] of seen) { const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; const n = document.createElement('span'); n.textContent = r.hn + "'s room"; const c = document.createElement('b'); c.textContent = code.toUpperCase(); const s = document.createElement('small'); s.textContent = r.pc + (r.pc === 1 ? ' player' : ' players'); b.append(n, c, s); b.addEventListener('click', () => enterRoom(code)); box.append(b); }
+  box.textContent = ''; $('openCount').textContent = seen.size ? '· ' + seen.size : ''; $('openMore').textContent = seen.size > 8 ? 'Scroll for ' + (seen.size - 8) + ' more ↓' : ''; if (!seen.size) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'No rooms waiting right now. Create one and share the code.'; box.append(d); }
+  for (const [code, r] of seen) { const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; const n = document.createElement('span'); n.textContent = r.hn + "'s room"; const c = document.createElement('b'); c.textContent = code.toUpperCase(); const s = document.createElement('small'); s.textContent = r.pc + (r.pc === 1 ? ' player' : ' players'); const j = document.createElement('i'); j.textContent = 'Join'; b.append(n, c, s, j); b.setAttribute('aria-label', 'Join ' + r.hn + "'s room " + code.toUpperCase()); b.addEventListener('click', () => enterRoom(code)); box.append(b); }
 }
 let uiT = 0, pubT = 0, advT = 0;
 function uiTick(dt) {
-  uiT += dt; if (uiT < .2) return; uiT = 0;
+  uiT += dt; if (uiT < .2) return; uiT = 0; selfHeal();
   if (app.screen === 'play') hudTick(); else if (app.screen === 'lobby') lobbyTick(); else if (app.screen === 'home') { roomsTick(); if (hv.net !== Net.ready + '|' + !!Net.ns) { hv.net = Net.ready + '|' + !!Net.ns; netLine(); } }
 }
 
