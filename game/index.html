@@ -40,7 +40,7 @@ button:disabled{opacity:.45;cursor:default}
 .clock small{font-size:11px;color:var(--dim);letter-spacing:.1em;text-transform:uppercase}
 #menuBtn{pointer-events:auto;justify-self:end;width:42px;height:42px;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center}
 #menuBtn::before{content:"";width:18px;height:12px;border-top:2px solid var(--bone);border-bottom:2px solid var(--bone);background:linear-gradient(var(--bone),var(--bone)) center/100% 2px no-repeat}
-#feed{position:fixed;left:12px;top:62px;display:flex;flex-direction:column;gap:3px;pointer-events:none;font-size:13px;font-weight:600;text-shadow:0 1px 2px #000}
+#feed{position:fixed;left:12px;top:136px;display:flex;flex-direction:column;gap:3px;pointer-events:none;font-size:13px;font-weight:600;text-shadow:0 1px 2px #000}
 #feed div{background:rgba(13,12,18,.6);padding:2px 8px;width:max-content;max-width:70vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #feed b{color:var(--ember);font-weight:700}
 #respawn{position:fixed;left:0;right:0;top:34%;text-align:center;font-family:var(--display);font-size:30px;letter-spacing:.05em;text-shadow:0 2px 0 #000;pointer-events:none}
@@ -107,6 +107,55 @@ p{margin:0;line-height:1.4}
 .sheet{margin:auto;width:100%;max-width:560px;padding:18px 16px 22px;display:flex;flex-direction:column;gap:12px;background:var(--ash);border:1px solid var(--line)}
 .quest{background:var(--moon)}
 @media (max-width:340px){.heroes{grid-template-columns:1fr 1fr}}
+/* ---- waiting room ---- */
+#lobby{background:radial-gradient(110% 80% at 50% 35%,rgba(46,40,24,.5),rgba(10,9,14,.96) 72%)}
+.wr{margin:auto;width:100%;max-width:1240px;min-height:100%;padding:12px 18px 14px;display:grid;gap:12px 18px;grid-template-columns:minmax(220px,270px) 1fr minmax(220px,270px);grid-template-rows:auto 1fr auto;grid-template-areas:"top top top" "left mid right" "log log log"}
+.wr-top{grid-area:top;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:8px}
+.wr-title{display:flex;align-items:baseline;gap:12px}
+.wr-title h3{margin:0}
+.wr-title .code{font-size:clamp(34px,6vw,52px);color:var(--gold)}
+.wr-title .code::before{content:"~ "}.wr-title .code::after{content:" ~"}
+.wr-chips{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wr-chips .ghost{padding:8px 12px;font-size:13px}
+.chip{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#1a120a;background:var(--gold);padding:5px 10px}
+.wr-h{font-size:30px;color:var(--ember);border-bottom:3px solid var(--ember);padding-bottom:4px;transform:skewX(-6deg);transform-origin:left;width:max-content;max-width:100%}
+.wr-left,.wr-right,.wr-mid{display:flex;flex-direction:column;gap:10px;min-width:0}
+.wr-left{grid-area:left}.wr-mid{grid-area:mid;align-items:center}.wr-right{grid-area:right}
+.wr-stage{position:relative;aspect-ratio:1;max-height:38vh;background:radial-gradient(60% 50% at 50% 80%,rgba(255,123,57,.2),transparent 70%),rgba(16,15,23,.55);border:1px solid var(--line)}
+#roomCv{position:absolute;inset:0;margin:auto;height:100%;width:auto;max-width:100%;aspect-ratio:1;cursor:grab;touch-action:none}
+.wr-who{display:grid;gap:3px}
+#roomRole{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+#roomName{font-family:var(--display);font-weight:400;font-size:34px;line-height:1;letter-spacing:.03em}
+.wr-bubble{position:relative;max-width:46ch;background:rgba(16,15,23,.92);border:1px solid var(--line);padding:10px 14px;font-size:15px;line-height:1.4;text-align:center}
+.wr-bubble::after{content:"";position:absolute;left:50%;bottom:-8px;width:14px;height:14px;background:rgba(16,15,23,.92);border-right:1px solid var(--line);border-bottom:1px solid var(--line);transform:translateX(-50%) rotate(45deg)}
+.wr-pad{position:relative;width:100%;padding:26px 14px 16px;border:2px dashed rgba(217,178,95,.5);background:rgba(217,178,95,.06)}
+.wr-start{position:absolute;top:-1px;left:50%;transform:translate(-50%,-50%);font-family:var(--display);font-size:18px;letter-spacing:.2em;text-transform:uppercase;color:#1a120a;background:var(--gold);padding:1px 14px}
+.wr-pad .versus.ffa{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+#hostBox{width:100%;display:flex;flex-direction:column;gap:10px}
+.wr-go{display:flex;gap:10px;flex-wrap:wrap}.wr-go .cta{flex:1 1 200px;font-size:24px;padding:16px 18px;box-shadow:0 4px 0 rgba(0,0,0,.45)}
+.wr-rules{display:grid;gap:8px;grid-template-columns:1fr 1.5fr 1fr}
+.wr-rules .seg button{padding:9px 6px;font-size:12px}
+.wr-cards{display:grid;gap:10px}
+.gcard{display:grid;grid-template-columns:64px 1fr;gap:4px 12px;align-items:center;text-align:left;padding:10px 12px;background:linear-gradient(135deg,rgba(217,178,95,.2),var(--panel) 55%);border:1px solid rgba(217,178,95,.55);box-shadow:inset 0 0 0 3px rgba(7,6,12,.6)}
+.gcard svg{grid-row:1/3;width:58px;height:58px}
+.gcard b{font-family:var(--display);font-weight:400;font-size:22px;letter-spacing:.04em;line-height:1}
+.gcard i{font-style:normal;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.gcard small{grid-column:1/3;font-size:12px;line-height:1.35;color:var(--dim)}
+.wr-log{grid-area:log;background:linear-gradient(180deg,rgba(30,34,52,.92),rgba(16,15,23,.92));border:1px solid rgba(157,184,255,.35);padding:8px 12px}
+.wr-log h3{margin:0 0 4px;color:var(--moon)}
+#roomLog{display:flex;flex-direction:column;gap:2px;max-height:92px;overflow:auto;font-size:13px}
+#roomLog div::before{content:"Tip";display:inline-block;margin-right:8px;padding:0 6px;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#14131a;background:var(--moon)}
+#roomLog div.j::before{content:"Room";background:var(--gold)}
+@media (max-width:900px),(max-height:520px){
+  .wr{grid-template-columns:minmax(170px,210px) 1fr;grid-template-areas:"top top" "left mid" "right right" "log log";padding:10px 12px;gap:10px 12px}
+  .wr-stage{max-height:170px}.wr-h{font-size:22px}#roomName{font-size:26px}
+  .wr-cards{grid-template-columns:repeat(3,1fr)}.gcard small{display:none}.gcard{grid-template-columns:44px 1fr}.gcard svg{width:42px;height:42px}
+  .wr-rules{grid-template-columns:1fr}
+}
+@media (max-width:600px){
+  .wr{grid-template-columns:1fr;grid-template-areas:"top" "mid" "left" "right" "log"}
+  .wr-cards{grid-template-columns:1fr}.wr-stage{max-height:220px}
+}
 /* ---- home lobby ---- */
 #home{background:radial-gradient(120% 90% at 50% 40%,rgba(30,26,40,.55),rgba(10,9,14,.96) 70%)}
 .lb{margin:auto;width:100%;max-width:1240px;height:100%;min-height:560px;padding:14px 18px 16px;display:grid;gap:14px 18px;
@@ -205,7 +254,7 @@ p{margin:0;line-height:1.4}
       <div id="openWrap" hidden><h3>Open rooms</h3><div class="list" id="openList"></div></div>
     </aside>
     <section class="lb-stage" aria-live="polite">
-      <canvas id="featCv" width="560" height="560" aria-label="Drag to turn your fighter"></canvas><span class="spin-hint">Drag to turn</span>
+      <canvas id="featCv" width="560" height="560" data-hq="1" aria-label="Drag to turn your fighter"></canvas><span class="spin-hint">Drag to turn</span>
       <div class="lb-feat"><span id="featRole"></span><strong id="featName"></strong><div class="pips" id="featPips"></div></div>
     </section>
     <aside class="lb-info">
@@ -220,25 +269,33 @@ p{margin:0;line-height:1.4}
 </section>
 
 <section class="screen" id="lobby" hidden>
-  <div class="col">
-    <h3 id="lobbyKind">Room code</h3>
-    <div class="code" id="lobbyCode">----</div>
-    <div class="row"><button class="ghost" id="copyBtn" type="button">Copy code</button><button class="ghost" id="leaveBtn" type="button">Leave room</button></div>
-    <div class="versus" id="versus"></div>
-    <button class="ghost" id="changeBtn" type="button">Change fighter</button>
-    <p class="note" id="mapNote"></p>
-    <div class="seg" id="teamSeg" hidden><button type="button" data-t="0">Team Ember</button><button type="button" data-t="1">Team Moon</button></div>
-    <div id="hostBox" hidden>
-      <h3>Match rules</h3>
-      <div class="col" style="padding:8px 0 0;gap:8px">
-        <div class="seg" id="modeSeg"><button type="button" data-m="0">Free-for-all</button><button type="button" data-m="1">Teams</button></div>
-        <div class="seg" id="mapSeg" aria-label="Map"><button type="button" data-p="0">Hollow</button><button type="button" data-p="1">Graveyard</button><button type="button" data-p="2">Twin Bridges</button></div>
-        <div class="step"><button type="button" id="botMinus" aria-label="Fewer bots">−</button><span id="botCount">Bots: 2</span><button type="button" id="botPlus" aria-label="More bots">+</button></div>
-        <button class="cta" id="startBtn" type="button">Start match</button>
-        <button class="cta quest" id="questRoomBtn" type="button">Start team quest · 20 levels</button>
+  <div class="wr">
+    <header class="wr-top">
+      <div class="wr-title"><h3 id="lobbyKind">Room code</h3><div class="code" id="lobbyCode">----</div></div>
+      <div class="wr-chips"><span class="chip" id="mapNote"></span><button class="ghost" id="copyBtn" type="button">Copy code</button><button class="ghost" id="leaveBtn" type="button">Leave room</button></div>
+    </header>
+    <aside class="wr-left">
+      <h2 class="wr-h">Fighter</h2>
+      <div class="wr-stage"><canvas id="roomCv" width="460" height="460" data-hq="1" aria-label="Drag to turn your fighter"></canvas></div>
+      <div class="wr-who"><span id="roomRole"></span><strong id="roomName"></strong><div class="pips" id="roomPips"></div></div>
+      <button class="ghost" id="changeBtn" type="button">Change fighter</button>
+      <div class="seg" id="teamSeg" hidden><button type="button" data-t="0">Team Ember</button><button type="button" data-t="1">Team Moon</button></div>
+    </aside>
+    <section class="wr-mid">
+      <p class="wr-bubble" id="roomBrief"></p>
+      <div class="wr-pad"><span class="wr-start">Start</span><div class="versus" id="versus"></div></div>
+      <div id="hostBox" hidden>
+        <div class="wr-go"><button class="cta quest" id="questRoomBtn" type="button">Start team quest</button><button class="cta" id="startBtn" type="button">Start match</button></div>
+        <div class="wr-rules">
+          <div class="seg" id="modeSeg"><button type="button" data-m="0">Free-for-all</button><button type="button" data-m="1">Teams</button></div>
+          <div class="seg" id="mapSeg" aria-label="Map"><button type="button" data-p="0">Hollow</button><button type="button" data-p="1">Graveyard</button><button type="button" data-p="2">Twin Bridges</button></div>
+          <div class="step"><button type="button" id="botMinus" aria-label="Fewer bots">−</button><span id="botCount">Bots: 2</span><button type="button" id="botPlus" aria-label="More bots">+</button></div>
+        </div>
       </div>
-    </div>
-    <p class="note" id="lobbyNote"></p>
+      <p class="note" id="lobbyNote"></p>
+    </section>
+    <aside class="wr-right"><h2 class="wr-h">Equipment</h2><div class="wr-cards" id="roomGear"></div></aside>
+    <footer class="wr-log"><h3>Room log</h3><div id="roomLog"></div></footer>
   </div>
 </section>
 
@@ -1825,7 +1882,33 @@ function drawMini(me) { // a small map of the islands: rooms done, the room in p
   for (const e of ents.values()) { if (!e.alive) continue; if (e.q) { if (e.hero !== 'slime') dot(e.x, e.y, e.boss ? 2.6 : 1.3, '#ff5a48'); } else if (e !== me) dot(e.x, e.y, 2.4, '#8dff9a'); }
   dot(me.x, me.y, 3.6, '#07060c'); dot(me.x, me.y, 2.6, '#ffffff'); ctx.restore();
 }
+const GICON = {};
+function gearIcon(k) { if (!GICON[k]) { const im = new Image(); im.src = 'data:image/svg+xml,' + encodeURIComponent(GEAR[k].icon.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" ')); GICON[k] = im; } const im = GICON[k]; return im.complete && im.naturalWidth ? im : null; }
+function drawStatus(me) { // top-left status panel: portrait, HP / SP / super bars, ammo orbs, equipment
+  const h = HERO[me.hero], k = touchUI ? .82 : 1, x0 = 10, y0 = touchUI ? 46 : 50; ctx.save(); ctx.translate(x0, y0); ctx.scale(k, k);
+  const bw = 190, bar = (y, hgt, v, c1, c2, label) => { ctx.fillStyle = '#07060c'; ctx.fillRect(50, y - 1.5, bw + 3, hgt + 3); ctx.fillStyle = 'rgba(40,38,52,.95)'; ctx.fillRect(51.5, y, bw, hgt); const g = ctx.createLinearGradient(0, y, 0, y + hgt); g.addColorStop(0, c1); g.addColorStop(1, c2); ctx.fillStyle = g; ctx.fillRect(51.5, y, bw * clamp(v, 0, 1), hgt); ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(51.5, y, bw * clamp(v, 0, 1), 2);
+    if (label) { ctx.font = "700 10px 'Saira Semi Condensed','Arial Narrow',sans-serif"; ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillText(label, 51.5 + bw - 3, y + hgt - 2.5); ctx.fillStyle = '#fff'; ctx.fillText(label, 51.5 + bw - 4, y + hgt - 3.5); } };
+  const mx = me.mhp || h.hp, hpk = me.hp / mx;
+  bar(2, 13, hpk, hpk < .3 ? '#ff6a5a' : '#8fe36a', hpk < .3 ? '#b8322c' : '#3f9a3a', Math.ceil(Math.max(0, me.hp)) + ' / ' + mx);
+  bar(19, 8, me.sta === undefined ? 1 : me.sta, me.tired ? '#9a96a8' : '#7fc4ff', me.tired ? '#5b5868' : '#2f6fd0', 'SP');
+  bar(31, 8, me.sup, me.sup >= 1 ? '#ffe9a0' : '#e9c46a', me.sup >= 1 ? '#ffb347' : '#a9762a', me.sup >= 1 ? 'SUPER READY' : 'SUPER');
+  // portrait orb
+  ctx.fillStyle = '#07060c'; ctx.beginPath(); ctx.arc(24, 22, 25, 0, TAU); ctx.fill(); ctx.fillStyle = '#2a2836'; ctx.beginPath(); ctx.arc(24, 22, 22, 0, TAU); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(24, 22, 21, 0, TAU); ctx.clip(); ctx.translate(24, 50); ctx.scale(.62, .62); heroDraw(ctx, me.hero, 1, 0, 0, false, { moving: false, step: 0, t: 1.3, dir: Math.PI / 2 - .35, e: STATP }); ctx.restore();
+  ctx.strokeStyle = '#d9b25f'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(24, 22, 22.5, 0, TAU); ctx.stroke();
+  // ammo orbs
+  for (let i = 0; i < 3; i++) { const cx = 66 + i * 30, cy = 60, f = clamp(me.ammo - i, 0, 1); ctx.fillStyle = '#07060c'; ctx.beginPath(); ctx.arc(cx, cy, 13.5, 0, TAU); ctx.fill(); ctx.fillStyle = '#23222e'; ctx.beginPath(); ctx.arc(cx, cy, 11.5, 0, TAU); ctx.fill();
+    if (f > 0) { ctx.save(); ctx.beginPath(); ctx.rect(cx - 12, cy + 11.5 - 23 * f, 24, 23 * f); ctx.clip(); const g = ctx.createRadialGradient(cx - 4, cy - 4, 1, cx, cy, 12); g.addColorStop(0, '#fff3d6'); g.addColorStop(.45, '#ffb05a'); g.addColorStop(1, '#c8571e'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 11.5, 0, TAU); ctx.fill(); ctx.restore(); }
+    ctx.strokeStyle = f >= 1 ? '#ffd9a0' : 'rgba(236,227,204,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, 11.5, 0, TAU); ctx.stroke(); }
+  // equipment
+  ['shield', 'weapon', 'boots'].forEach((gk, i) => { const gx = 152 + i * 31, gy = 46; ctx.fillStyle = '#07060c'; ctx.fillRect(gx - 1.5, gy - 1.5, 30, 30); ctx.fillStyle = 'rgba(58,50,34,.95)'; ctx.fillRect(gx, gy, 27, 27); ctx.strokeStyle = gk === 'shield' && me.guard > 0 ? '#fff' : 'rgba(217,178,95,.8)'; ctx.lineWidth = 1.2; ctx.strokeRect(gx + .6, gy + .6, 25.8, 25.8);
+    const im = gearIcon(gk); if (im) ctx.drawImage(im, gx + 2.5, gy + 1, 22, 22); ctx.font = "700 9px 'Saira Semi Condensed','Arial Narrow',sans-serif"; ctx.textAlign = 'right'; ctx.fillStyle = '#07060c'; ctx.fillRect(gx + 16, gy + 17, 11, 10); ctx.fillStyle = '#ffd98a'; ctx.fillText(GEAR[gk].lv, gx + 25.5, gy + 25.5);
+    if (gk === 'shield' && NOW < (me.gCd || 0) && !(me.guard > 0)) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(gx, gy, 27, 27 * clamp(((me.gCd || 0) - NOW) / .9, 0, 1)); } });
+  ctx.restore(); ctx.textAlign = 'center';
+}
+const STATP = {};
 function drawControls(me) {
+  drawStatus(me);
   if (cfg.quest && QW.rooms.length) drawMini(me);
   const sb = superBtn(), ready = me.sup >= 1, h = HERO[me.hero];
   ctx.fillStyle = 'rgba(13,12,18,.6)'; ctx.beginPath(); ctx.arc(sb.x, sb.y, sb.r, 0, TAU); ctx.fill();
@@ -1893,6 +1976,10 @@ function lobbyTick() {
   if (sig === lobbySig) return; lobbySig = sig;
   $('lobbyKind').textContent = local ? 'Practice room' : 'Room code'; $('lobbyCode').textContent = local ? 'SOLO' : Net.code.toUpperCase(); $('copyBtn').hidden = local;
   buildVersus(list);
+  { const h = HERO[prof.hero]; $('roomName').textContent = h.name; $('roomRole').textContent = h.role; pipsInto($('roomPips'), h); if (!(window.V3D && V3D.show)) portrait($('roomCv'), prof.hero);
+    $('roomBrief').textContent = local ? 'Practice room: brawl against bots on ' + MAPS[cfg.map | 0].name + '. First to ' + cfg.goal + ' knockouts wins.' : 'Team quest: clear the four rooms on each island, then beat its guardian. Or brawl: first to ' + cfg.goal + ' knockouts on ' + MAPS[cfg.map | 0].name + '.';
+    if (RSEEN.code !== Net.code) { RSEEN.clear(); RSEEN.code = Net.code; RLOG.length = 0; roomLog(local ? 'Practice room opened.' : 'Room ' + Net.code.toUpperCase() + ' opened. Share the code so friends can join.', true); roomLog('Tap Space to guard for half a second; double-tap a direction to dash.'); roomLog('In the quest, HP only comes back in green healing circles and from red slimes.'); }
+    const now = new Map(roster.map(p => [p.id, p.name])); for (const [id, n] of now) if (!RSEEN.has(id)) roomLog(n + ' has joined.', true); for (const [id, n] of RSEEN) if (id !== 'code' && !now.has(id)) { roomLog(n + ' has left.', true); RSEEN.delete(id); } for (const [id, n] of now) RSEEN.set(id, n); }
   $('teamSeg').hidden = !cfg.mode; for (const b of $('teamSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.t === prof.team));
   $('hostBox').hidden = !iAmHost; for (const b of $('modeSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.m === cfg.mode)); for (const b of $('mapSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.p === (cfg.map | 0))); $('mapNote').textContent = 'Map: ' + MAPS[cfg.map | 0].name;
   $('botCount').textContent = 'Bots: ' + cfg.bots;
@@ -1952,6 +2039,7 @@ function frameBody(ts) {
     ctx.textAlign = 'center'; ctx.fillStyle = '#ece3cc'; ctx.font = "700 20px 'Saira Semi Condensed','Arial Narrow',sans-serif"; ctx.fillText('Preparing fighters', W / 2, H / 2 - 18);
     ctx.fillStyle = 'rgba(236,227,204,.18)'; ctx.fillRect(W / 2 - 140, H / 2, 280, 8); ctx.fillStyle = '#ff9a50'; ctx.fillRect(W / 2 - 140, H / 2, 280 * k, 8);
     ctx.font = "600 12px 'Saira Semi Condensed','Arial Narrow',sans-serif"; ctx.fillStyle = 'rgba(236,227,204,.7)'; ctx.fillText(Math.round(k * 100) + '%  ·  drawn once, then the game runs smoothly', W / 2, H / 2 + 28); ctx.restore(); }
+  if (app.screen === 'lobby' && window.V3D && V3D.show && $('pickModal').hidden) { if (!ROOMF.drag) ROOMF.yaw += dt * .55; portrait($('roomCv'), prof.hero, { o: ROOMF, t: NOW, spin: ROOMF.yaw }); }
   if (app.screen === 'home' && FEAT.c && window.V3D && V3D.show) { if (!FEAT.drag) FEAT.yaw += dt * .55; portrait(FEAT.c, FEAT.key, { o: FEAT, t: NOW, spin: FEAT.yaw }); }
   if (app.screen !== 'play' && window.V3D && V3D.warm && NOW - (app.homeWarm || 0) > 3) { app.homeWarm = NOW; V3D.warm(warmList().concat(app.screen === 'home' ? [['skel', 0], ['archer', 0], ['ghoul', 0], ['imp', 0]] : []), false); }
 }
@@ -2027,14 +2115,14 @@ function toggleMenu(v) { sticks.guard = null; app.menu = v; show(v ? 'menu' : nu
 /* ================= menus ================= */
 function saveProf() { prof.name = clean($('nameIn').value) || prof.name || 'Wanderer'; $('nameIn').value = prof.name; try { localStorage.setItem('hollow-hours-prof', JSON.stringify({ name: prof.name, hero: prof.hero, ctl: prof.ctl })); } catch (e) {} }
 function portrait(c, key, live, nobg) {
-  if (nobg === undefined && c.id === 'featCv') nobg = true;
+  if (nobg === undefined && c.dataset.hq) nobg = true;
   const g = c.getContext('2d'), S = c.width; g.clearRect(0, 0, S, S);
   const v3 = window.V3D && V3D.keys[key];
   const bg = g.createRadialGradient(S / 2, S * .62, 0, S / 2, S * .62, S * .7); bg.addColorStop(0, ({ vesper: '#5a3524', ilwen: '#39405f', bram: '#4a4630', wren: '#2f4a34', tundra: '#2b4a66', tatter: '#4a3327', bracken: '#3a2f4a' })[key] || '#33323f'); bg.addColorStop(1, '#14131c'); g.fillStyle = bg; if (!nobg) g.fillRect(0, 0, S, S);
   if (v3) {
-    g.save(); g.translate(S * .5, S * .9); const k3 = S / (c.id === 'featCv' ? 94 : 80); g.scale(k3, k3);
+    g.save(); g.translate(S * .5, S * .9); const k3 = S / (c.dataset.hq ? 94 : 80); g.scale(k3, k3);
     g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(0, 0, 22, 7, 0, 0, TAU); g.fill();
-    const o = live ? live.o : {}; V3D.draw(g, key, { moving: false, step: 0, t: live ? live.t : 1.3, dir: Math.PI / 2 - (live ? live.spin : .45), e: o, hq: c.id === 'featCv' }, 0, false); g.restore(); return;
+    const o = live ? live.o : {}; V3D.draw(g, key, { moving: false, step: 0, t: live ? live.t : 1.3, dir: Math.PI / 2 - (live ? live.spin : .45), e: o, hq: !!c.dataset.hq }, 0, false); g.restore(); return;
   }
   g.save(); g.translate(S * .47, S * .93); const k = S / 86; g.scale(k, k);
   g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(0, 0, 20, 6, 0, 0, TAU); g.fill();
@@ -2061,15 +2149,20 @@ const GEAR = {
 function gearGuard(lv) { return Math.max(.25, .5 + ((lv || GEAR.shield.lv) - 9) * .06); } // level 9 = 0.5 s, today's guard
 function buildGear() { const box = $('gearList'); box.textContent = '';
   for (const k of ['shield', 'weapon', 'boots']) { const g = GEAR[k], b = document.createElement('button'); b.type = 'button'; b.className = 'gitem'; b.setAttribute('aria-pressed', 'false'); b.innerHTML = g.icon; const n = document.createElement('b'); n.textContent = g.name; const l = document.createElement('i'); l.textContent = 'Lv ' + g.lv; b.append(n, l);
-    b.addEventListener('click', () => { for (const o of box.children) o.setAttribute('aria-pressed', String(o === b)); $('gearNote').textContent = g.name + ' · Lv ' + g.lv + '. ' + g.info(g.lv); }); box.append(b); } }
+    b.addEventListener('click', () => { for (const o of box.children) o.setAttribute('aria-pressed', String(o === b)); $('gearNote').textContent = g.name + ' · Lv ' + g.lv + '. ' + g.info(g.lv); }); box.append(b); }
+  const rg = $('roomGear'); rg.textContent = ''; for (const k of ['shield', 'weapon', 'boots']) { const g = GEAR[k], d = document.createElement('div'); d.className = 'gcard'; d.innerHTML = g.icon; const n = document.createElement('b'); n.textContent = g.name; const l = document.createElement('i'); l.textContent = 'Level ' + g.lv; const t = document.createElement('small'); t.textContent = g.info(g.lv); d.append(n, l, t); rg.append(d); } }
 const FEAT = { c: null, key: 'vesper', yaw: .45, drag: null };
 function feature(key) { const h = HERO[key]; if (!FEAT.c) { FEAT.c = $('featCv'); PORTS.push(FEAT); } FEAT.key = key; FEAT.yaw = .45; portrait(FEAT.c, key, { o: FEAT, t: NOW, spin: FEAT.yaw }); $('featName').textContent = h.name; $('featRole').textContent = h.role; const pp = $('featPips'); pp.textContent = '';
   ['HP', 'Reach', 'Hit'].forEach((l, i) => { const a = document.createElement('span'); a.textContent = l; const u = document.createElement('u'), f = document.createElement('i'); f.style.setProperty('--n', h.pips[i]); u.append(f); pp.append(a, u); }); }
 function pickHero(key) { prof.hero = key; feature(key); for (const b of $('heroes').children) b.setAttribute('aria-pressed', String(b.dataset.h === key)); const h = HERO[key], box = $('heroInfo'); box.textContent = ''; const a = document.createElement('b'); a.textContent = 'Attack. '; const s = document.createElement('b'); s.textContent = ' Super. '; box.append(a, h.info[0], s, h.info[1]); if (h.info[2]) { const c = document.createElement('b'); c.textContent = ' Secondary. '; box.append(c, h.info[2]); } lobbySig = ''; }
-function featDrag() { const c = $('featCv'); let px = 0;
-  c.addEventListener('pointerdown', e => { FEAT.drag = e.pointerId; px = e.clientX; try { c.setPointerCapture(e.pointerId); } catch (_) {} });
-  c.addEventListener('pointermove', e => { if (FEAT.drag !== e.pointerId) return; FEAT.yaw += (e.clientX - px) * .012; px = e.clientX; });
-  const up = e => { if (FEAT.drag === e.pointerId) FEAT.drag = null; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); }
+const ROOMF = { yaw: .45, drag: null }, RLOG = [], RSEEN = new Map();
+function spinDrag(c, st) { let px = 0;
+  c.addEventListener('pointerdown', e => { st.drag = e.pointerId; px = e.clientX; try { c.setPointerCapture(e.pointerId); } catch (_) {} });
+  c.addEventListener('pointermove', e => { if (st.drag !== e.pointerId) return; st.yaw += (e.clientX - px) * .012; px = e.clientX; });
+  const up = e => { if (st.drag === e.pointerId) st.drag = null; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); }
+function featDrag() { spinDrag($('featCv'), FEAT); spinDrag($('roomCv'), ROOMF); }
+function pipsInto(pp, h) { pp.textContent = ''; ['HP', 'Reach', 'Hit'].forEach((l, i) => { const a = document.createElement('span'); a.textContent = l; const u = document.createElement('u'), f = document.createElement('i'); f.style.setProperty('--n', h.pips[i]); u.append(f); pp.append(a, u); }); }
+function roomLog(text, join) { RLOG.push([text, join]); if (RLOG.length > 30) RLOG.shift(); const box = $('roomLog'); box.textContent = ''; for (const [t, j] of RLOG) { const d = document.createElement('div'); if (j) d.className = 'j'; d.append(t); box.append(d); } box.scrollTop = box.scrollHeight; }
 function build() {
   featDrag();
   const box = $('heroes');
