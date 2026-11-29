@@ -723,7 +723,7 @@ const HERO = {
   tundra: { name: 'Tundra', role: 'Frost mage', sec: { t: 'frost', name: 'Blizzard', cd: 10 }, hp: 80, speed: 200, reload: 1.3, cd: .5, atk: 't', range: 290, psp: 560, sup: 'I', srange: 170, need: 110, gw: .13, sg: { t: 'self', R: 88 }, pips: [2, 4, 3],
     info: ['An ice ball with a 30% chance to slow and a 5% chance to freeze the target solid (2% on bosses).', 'Ice Castle: a ring of ice walls rises around you for 5 seconds, shoving enemies out and stopping their shots and steps. You and your team pass and shoot through it.', 'Blizzard: lob a wide burst of ice where you aim, hitting everyone in a large area for up to 24 and slowing them for 2 seconds. Ready every 10 seconds.'] },
   tatter: { name: 'Tatter', role: 'Pirate otter', sec: { t: 'knives', name: 'Knives', cd: 5 }, hp: 120, speed: 212, reload: 1.1, cd: .45, atk: 'o', range: 290, psp: 640, sup: 'S', srange: 370, need: 90, gw: .05, sg: { t: 'wedge', R: 380, w: .05 }, pips: [4, 3, 3],
-    info: ['Anchor Toss: hurls an anchor on a chain straight ahead, hitting every fighter in its path for 34 and knocking them back. The first enemy hit has a 30% chance to be stunned for 1.2 seconds.', 'Reel In: a hook that drags a fighter to you.', 'Homing Knives: spin out two knives that curve out left and right, then home in on the nearest enemy for 28 each and slow it. Ready every 5 seconds.'] },
+    info: ['Anchor Toss: flings an anchor on a chain straight ahead and reels it back, hitting every fighter in the line for 18 on the way out and 8 on the way back. The first enemy hit has a 30% chance to be stunned for 1.2 seconds.', 'Reel In: a hook that drags a fighter to you.', 'Homing Knives: spin out two knives that curve out left and right, then home in on the nearest enemy for 28 each and slow it. Ready every 5 seconds.'] },
   bracken: { name: 'Bracken', role: 'Apothecary', sec: { t: 'jars', name: '3 Jars', cd: 8 }, hp: 85, speed: 205, reload: 1.4, cd: .5, atk: 'a', lob: 62, range: 240, psp: 520, sup: 'A', srange: 330, need: 110, gw: .1, sg: { t: 'lob', R: 145 }, pips: [2, 3, 3],
     info: ['Lobs a potion flask over walls; it bursts where it lands for up to 19 on everyone close.', 'Witchbrew: lobs one huge jar that bursts over a wide area and leaves a bubbling acid pool for 4.5 seconds, burning enemies inside for 10 every half second.', 'Three Jars: lob three flasks at once in a spread, each bursting for up to 19 and gluing everyone caught in sticky goo for 1 second: they move at a third of their speed and attack half as fast. Ready every 8 seconds.'] },
   warden: { name: 'Halden', role: 'Warden', sec: { t: 'roar', name: 'Roar', cd: 9 }, hp: 170, speed: 190, reload: 1.4, cd: .55, atk: 'm', range: 110, psp: 9999, sup: 'G', srange: 150, need: 130, gw: .8, sg: { t: 'self', R: 150 }, pips: [5, 1, 4],
@@ -989,7 +989,7 @@ function spawnShot(e, ev) {
     for (const o of ents.values()) { if (!o.mine || !o.alive || !hostile(id, team, o) || Math.hypot(o.x - x, o.y - y) > Rr) continue; o.slow = Math.max(o.slow || 0, 1); if (!o.boss && (o.isBot || o.q)) { o.tauntBy = id; o.tauntT = NOW + 5; if (o.ai) o.ai.think = 0; } if (TX.length < 40) TX.push({ x: o.x, y: o.y - 80, v: '!', life: .8 }); }
     NV.push({ owner: id, team, x, y, t: 0, dur: .35, R: Rr, hit: new Set(), roar: true }); glowAt(GL.ember, x, y - 30, 80, .4); shards(x, y - 20, ['#ffe2b0', '#e8be6e'], 10, 220); sfx('boom', x, y); }
   else if (k === 'E') { bullet(id, team, x, y, a, { sp: 760, dmg: num(ev[5], 20), r: 6, range: 420, kind: 1 }); glowAt(GL.gold, x, y, 40, .25); sfx('i', x, y); }
-  else if (k === 'o') { bullet(id, team, x, y, a, { sp: 640, dmg: 34, r: 13, range: HERO.tatter.range, kind: 9, pierce: true, knock: 110 }); sfx('s', x, y); shards(x, y, ['#8d8fa3', '#565868'], 4, 120); }
+  else if (k === 'o') { bullet(id, team, x, y, a, { sp: 950, dmg: 18, r: 13, range: HERO.tatter.range, kind: 9, pierce: true, knock: 90 }); sfx('s', x, y); shards(x, y, ['#8d8fa3', '#565868'], 4, 120); }
   else if (k === 's') { SW.push({ owner: id, team, x, y, a, t: 0, dur: .2, R: 105, half: .95, hit: new Set() }); sfx('s', x, y); }
   else if (k === 'S') { bullet(id, team, x, y, a, { sp: 900, dmg: 20, r: 8, range: 380, kind: 4, knock: -1300, slow: 1 }); sfx('s', x, y); }
   else if (k === 'c') { if (e.boss) e.sw = 1; SW.push({ owner: id, team, x, y, a, t: 0, dur: .22, R: e.boss ? 150 : 85, half: .8, hit: new Set(), dmg: Math.round((e.hero === 'skel' ? 10 : 13) * (e.pow || 1) * (e.boss ? 2 : 1)) }); sfx('s', x, y); }
@@ -1145,13 +1145,18 @@ function update(dt) {
   // shots
   for (let i = B.length - 1; i >= 0; i--) {
     const b = B[i]; b.life -= dt;
+    if (b.kind === 9) { // Tatter's anchor flies out to its reach, then the chain reels it back to him
+      const o = ents.get(b.owner);
+      if (!b.back && (!o || Math.hypot(b.x - b.sx, b.y - b.sy) >= b.rng || hardAt(b.x + b.vx * dt, b.y + b.vy * dt) || (cfg.quest && GRID[tileOf(b.x) + tileOf(b.y) * MW] === 3))) { b.back = true; b.hit = new Set(); b.dmg = 8; b.knock = -60; }
+      if (b.back) { if (!o || !o.alive) { B.splice(i, 1); continue; } const dx = o.x - b.x, dy = o.y - 12 - b.y, l = Math.hypot(dx, dy) || 1; if (l < 26) { B.splice(i, 1); continue; } b.vx = dx / l * 1250; b.vy = dy / l * 1250; }
+      b.life = 9; }
     if (b.home) { const sp = Math.hypot(b.vx, b.vy); let ang = Math.atan2(b.vy, b.vx), tg = null, bd = 460 * 460; for (const e of ents.values()) { if (!e.alive || !hostile(b.owner, b.team, e)) continue; const d = (e.x - b.x) ** 2 + (e.y - 10 - b.y) ** 2; if (d < bd) { bd = d; tg = e; } }
       if (tg && b.age > .12) { const want = Math.atan2(tg.y - 10 - b.y, tg.x - b.x), df = ((want - ang + Math.PI * 3) % TAU) - Math.PI; ang += clamp(df, -7 * dt, 7 * dt); } else ang -= b.home * 3.2 * dt;
       b.vx = Math.cos(ang) * sp; b.vy = Math.sin(ang) * sp; b.age = (b.age || 0) + dt; }
     b.x += b.vx * dt; b.y += b.vy * dt; if (b.kind === 1) { b.rot += dt * 9; if (Math.random() < dt * 40) glowAt(GL.gold, b.x, b.y, 9, .25); }
     let gone = b.life <= 0; if (gone && !b.pierce) { shards(b.x, b.y, ['#ffe2b0', '#8d8fa3'], 3, 90); glowAt(GL.white, b.x, b.y, 14, .12); }
-    if (!gone && b.fr && GRID[tileOf(b.x) + tileOf(b.y) * MW] === 3) { gone = true; glowAt(GL.white, b.x, b.y, 10, .1); }
-    if (!gone && hardAt(b.x, b.y)) { gone = true; shards(b.x, b.y, ['#8d8fa3', '#565868'], 3, 110); }
+    if (!gone && b.fr && b.kind !== 9 && GRID[tileOf(b.x) + tileOf(b.y) * MW] === 3) { gone = true; glowAt(GL.white, b.x, b.y, 10, .1); }
+    if (!gone && b.kind !== 9 && hardAt(b.x, b.y)) { gone = true; shards(b.x, b.y, ['#8d8fa3', '#565868'], 3, 110); }
     if (!gone) for (const c of IC) { if (!iceFoe(c, b.owner, b.team)) continue; const d = Math.hypot(b.x - c.x, b.y - c.y), pd = Math.hypot(b.x - b.vx * dt - c.x, b.y - b.vy * dt - c.y); if ((d - c.R) * (pd - c.R) <= 0) { gone = true; shards(b.x, b.y, ['#bfeaff', '#f4fbff'], 4, 140); glowAt(GL.moon, b.x, b.y, 20, .15); break; } }
     if (!gone) for (const e of ents.values()) {
       if (!e.alive || e.inv > 0 || !hostile(b.owner, b.team, e) || (b.hit && b.hit.has(e.id))) continue;
@@ -1900,7 +1905,7 @@ function drawShot(b) {
   const l = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / l, uy = b.vy / l;
   if (b.kind === 5 && b.r >= 9) { ctx.fillStyle = '#07060c'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 3, 0, TAU); ctx.fill(); ctx.fillStyle = '#8fd4ff'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill(); ctx.fillStyle = '#f4fbff'; ctx.beginPath(); ctx.arc(b.x - b.r * .3, b.y - b.r * .3, b.r * .45, 0, TAU); ctx.fill(); return; }
   if (b.kind === 9) { // Tatter's anchor: a chain back to the throw point and a spinning iron anchor
-    ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(7,6,12,.8)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(b.sx, b.sy); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.strokeStyle = '#9aa0b4'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+    const ow = ents.get(b.owner); ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(7,6,12,.8)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(ow ? ow.x : b.sx, ow ? ow.y - 12 : b.sy); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.strokeStyle = '#9aa0b4'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(NOW * 14); const dr = (w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(0, 11); ctx.moveTo(-7, -6); ctx.lineTo(7, -6); ctx.moveTo(-11, 4); ctx.quadraticCurveTo(-9, 13, 0, 13); ctx.quadraticCurveTo(9, 13, 11, 4); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -15, 3.5, 0, TAU); ctx.stroke(); };
     dr(7, '#07060c'); dr(3.5, '#b9bfd0'); ctx.fillStyle = '#e6e9f2'; P(ctx, '#e6e9f2', [-11, 4, -14, 1, -9, 1]); P(ctx, '#e6e9f2', [11, 4, 14, 1, 9, 1]); ctx.restore(); return; }
   if (b.kind === 8) { const a = Math.atan2(b.vy, b.vx); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(a); P(ctx, '#07060c', [15, 0, -3, -5, -11, -3, -11, 3, -3, 5]); P(ctx, '#e6e9f2', [13, 0, -3, -3, -3, 3]); P(ctx, '#9aa0b4', [13, 0, -3, 0, -3, 3]); ctx.fillStyle = '#8a5a32'; ctx.fillRect(-10, -2, 7, 4); ctx.restore(); return; }
@@ -2215,7 +2220,7 @@ const SKL = {
   bram: [['Grave Spread', 'five pellets, strongest point-blank.'], ['Molotov', 'lob a bottle that leaves a fire patch for 4 s.'], ['Last Rites', 'a wide blast that throws fighters back.']],
   wren: [['Dagger Slash', 'a wide swing, the hardest single hit up close.'], ['Dash', 'burst toward your aim, slipping through shots.'], ['Fan of Knives', 'five piercing blades in a fan.']],
   tundra: [['Ice Ball', 'an ice shot that can slow or freeze.'], ['Blizzard', 'lob an ice burst that hits and slows a wide area.'], ['Ice Castle', 'ice walls rise around you for 5 s, blocking enemies and their shots.']],
-  tatter: [['Anchor Toss', 'hurl an anchor on a chain that smashes through everything in a straight line; 30% chance to stun the first enemy hit.'], ['Homing Knives', 'two knives that curve out and home in, slowing the target.'], ['Reel In', 'a hook that drags a fighter to you.']],
+  tatter: [['Anchor Toss', 'fling an anchor on a chain straight ahead and reel it back, hitting everything in the line both ways; 30% chance to stun the first enemy hit.'], ['Homing Knives', 'two knives that curve out and home in, slowing the target.'], ['Reel In', 'a hook that drags a fighter to you.']],
   bracken: [['Potion Flask', 'lob a flask over walls that bursts where it lands.'], ['Three Jars', 'three flasks that glue enemies in sticky goo for 1 s.'], ['Witchbrew', 'one huge jar that leaves an acid pool for 4.5 s.']],
   warden: [['Mace Swing', 'a wide swing; every third hit staggers.'], ['Taunt Roar', 'nearby monsters must attack you and you take 20% less damage for 5 s; you glow red while it lasts.'], ['Sunburst', 'heal yourself and allies around you, then keep healing for 4 s.']]
 };
