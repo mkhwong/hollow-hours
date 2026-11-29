@@ -296,6 +296,7 @@ p{margin:0;line-height:1.4}
       <div class="wr-pad"><p class="wr-bubble" id="roomBrief"></p><canvas id="stageCv" width="960" height="542" aria-label="Players in this room"></canvas><div class="versus" id="versus"></div><span class="wr-more" id="stageNote"></span></div>
       <div id="hostBox" hidden>
         <div class="wr-go"><button class="cta quest" id="questRoomBtn" type="button">Start team quest</button><button class="cta" id="startBtn" type="button">Start match</button></div>
+        <div class="seg" id="missionSeg" aria-label="Mission" hidden><button type="button" data-q="1">Mission 01 · Islands 1–2</button><button type="button" data-q="2">Mission 02 · Islands 3–4</button></div>
         <div class="wr-rules">
           <div class="seg" id="modeSeg"><button type="button" data-m="0">Free-for-all</button><button type="button" data-m="1">Teams</button></div>
           <div class="seg" id="mapSeg" aria-label="Map"><button type="button" data-p="0">Hollow</button><button type="button" data-p="1">Graveyard</button><button type="button" data-p="2">Twin Bridges</button></div>
@@ -866,7 +867,7 @@ function syncNet() {
   for (const p of roster) if (p.jt > 0 && (p.jt < hjt || (p.jt === hjt && p.id < hid))) { hid = p.id; hjt = p.jt; }
   hostId = hid; iAmHost = hid === Net.id;
   // rules: highest version wins
-  for (const p of roster) { const c = p.pr.cfg; if (!c || typeof c !== 'object') continue; const v = num(c.cv, 0); if (v > cfg.cv || (v === cfg.cv && p.id === hostId && !iAmHost)) { cfg.cv = v; cfg.ph = clamp(c.ph | 0, 0, 2); cfg.mid = c.mid | 0; cfg.mode = c.mode ? 1 : 0; cfg.bots = clamp(c.bots | 0, 0, 4); cfg.goal = clamp(c.goal | 0, 1, 99); cfg.quest = c.quest ? 1 : 0; cfg.qseed = c.qseed | 0; cfg.map = clamp(c.map | 0, 0, MAPS.length - 1); cfg.rk = clamp(c.rk | 0, 0, 2); } }
+  for (const p of roster) { const c = p.pr.cfg; if (!c || typeof c !== 'object') continue; const v = num(c.cv, 0); if (v > cfg.cv || (v === cfg.cv && p.id === hostId && !iAmHost)) { cfg.cv = v; cfg.ph = clamp(c.ph | 0, 0, 2); cfg.mid = c.mid | 0; cfg.mode = c.mode ? 1 : 0; cfg.bots = clamp(c.bots | 0, 0, 4); cfg.goal = clamp(c.goal | 0, 1, 99); cfg.quest = c.quest ? 1 : 0; cfg.qseed = c.qseed | 0; cfg.map = clamp(c.map | 0, 0, MAPS.length - 1); cfg.rk = clamp(c.rk | 0, 0, 2); cfg.qm = c.qm === 2 ? 2 : 1; } }
   for (const p of roster) {
     const pr = p.pr;
     if (p.id === hostId && !iAmHost) { const tl = num(pr.tl, null); if (tl !== null && tl !== match.tl) { match.tl = tl; match.left = tl; } }
@@ -889,7 +890,7 @@ function publish() {
   if (!Net.nr) return;
   const me = myEnt(), play = cfg.ph === 1 && myMid === cfg.mid;
   const pack = e => ({ s: [Math.round(e.x), Math.round(e.y), Math.ceil(e.hp), (e.alive ? 1 : 0) | (e.rv > 0 ? 2 : 0) | (e.inv > 0 ? 4 : 0) | (e.slow > 0 ? 8 : 0) | (e.frz > 0 ? 16 : 0) | (e.stn > 0 ? 32 : 0) | (e.guard > 0 ? 64 : 0) | (e.dash > 0 ? 128 : 0) | (e.out ? 256 : 0), Math.round(e.sup * 100)], sh: e.sh.map(o => o.ev), kb: e.kb });
-  const o = { n: prof.name, h: HK.indexOf(prof.hero), tm: prof.team, jt: Net.jt, m: myMid, cfg: { cv: cfg.cv, ph: cfg.ph, mid: cfg.mid, mode: cfg.mode, bots: cfg.bots, goal: cfg.goal, quest: cfg.quest, qseed: cfg.qseed | 0, map: cfg.map | 0, rk: cfg.rk | 0 }, s: null, sh: null, kb: null, tl: iAmHost ? Math.max(0, Math.round(match.left)) : null, bots: null };
+  const o = { n: prof.name, h: HK.indexOf(prof.hero), tm: prof.team, jt: Net.jt, m: myMid, cfg: { cv: cfg.cv, ph: cfg.ph, mid: cfg.mid, mode: cfg.mode, bots: cfg.bots, goal: cfg.goal, quest: cfg.quest, qseed: cfg.qseed | 0, map: cfg.map | 0, rk: cfg.rk | 0, qm: cfg.qm === 2 ? 2 : 1 }, s: null, sh: null, kb: null, tl: iAmHost ? Math.max(0, Math.round(match.left)) : null, bots: null };
   if (me && play) Object.assign(o, pack(me));
   if (iAmHost && play && cfg.quest) { o.qs = [QS.act, QS.cl, Math.round(QS.t * 10), Math.round(QS.hpx * 10), QS.cg ? 1 : 0]; o.qf = [...ents.values()].filter(e => e.q && e.mine).map(e => [+e.id.slice(1), QK.indexOf(e.hero), e.room, e.boss || 0, pack(e).s, e.sh.map(x => x.ev), e.grade || 0]); }
   else if (iAmHost && play) o.bots = [...ents.values()].filter(e => e.isBot && e.mine).map(e => Object.assign({ i: e.id, n: e.name, h: HK.indexOf(e.hero), tm: e.team }, pack(e)));
@@ -902,7 +903,7 @@ function goHome(msg) { Net.leave(); ents.clear(); if (cfg.quest) { cfg.quest = 0
 async function enterRoom(code, rk) {
   wakeAudio(); saveProf();
   const ok = await Net.join(code); if (!ok) { homeMsg = 'Could not join that room. Check the code and try again.'; netLine(); return; }
-  ents.clear(); myMid = -1; roster = []; Object.assign(cfg, { cv: 0, ph: 0, mid: 0, mode: 0, bots: rk === 1 ? 0 : code === null ? 3 : 1, goal: 8, quest: 0, map: 0, rk: rk | 0 }); match.tl = null; if (ROWS !== ARENA) setMap(ARENA);
+  ents.clear(); myMid = -1; roster = []; Object.assign(cfg, { cv: 0, ph: 0, mid: 0, mode: 0, bots: rk === 1 ? 0 : code === null ? 3 : 1, goal: 8, quest: 0, map: 0, rk: rk | 0, qm: 1 }); match.tl = null; if (ROWS !== ARENA) setMap(ARENA);
   if (code === null) { Net.id = 'me'; Net.jt = 1; iAmHost = true; hostId = 'me'; cfg.cv = 1; } else { Net.id = null; Net.jt = 0; Net.joinT = performance.now(); iAmHost = false; hostId = null; }
   app.screen = 'lobby'; lobbySig = ''; show('lobby'); hudOn(false);
 }
@@ -1192,6 +1193,7 @@ function fxStep(dt) {
 
 /* ================= quest: twenty rooms in one connected world ================= */
 const QN = 20, RW = 17, RH = 13;
+const qS = () => cfg.qm === 2 ? 10 : 0, qE = () => cfg.qm === 2 ? 20 : 10, qName = () => 'Mission 0' + (cfg.qm === 2 ? 2 : 1);
 const QW = { rooms: [], gates: [], roomOf: null, traps: [], cry: [], br: null, heal: [], hubs: [], start: null };
 const HEAL = { R: 66, rate: .1, calm: 1.5 };
 const TRAP = { period: 3, warn: 1.55, up: 2.2 };
@@ -1318,9 +1320,9 @@ function clearedBanner(i) { const k = i % 5; banner('Level ' + (i + 1) + ' clear
 function hubOf(i) { return QW.hubs[Math.min(3, Math.floor(i / 5))]; }
 function portalStep() { // a cleared hub carries you on to the next cluster
   const me = myEnt(); if (!me || !me.alive) return;
-  for (const hb of QW.hubs) { if (hb.c >= 3 || QS.cl < hb.c * 5 + 5) continue; if (!hb.t0) hb.t0 = NOW; if (NOW - hb.t0 < 1.6 || Math.hypot(me.x - hb.x, (me.y - hb.y) * 1.2) > 34) continue;
+  for (const hb of QW.hubs) { if (hb.c >= qE() / 5 - 1 || QS.cl < hb.c * 5 + 5) continue; if (!hb.t0) hb.t0 = NOW; if (NOW - hb.t0 < 1.6 || Math.hypot(me.x - hb.x, (me.y - hb.y) * 1.2) > 34) continue;
     const N = QW.hubs[hb.c + 1]; shards(me.x, me.y - 20, ['#b48cff', '#e8dcff', '#fff'], 16, 240); me.x = me.tx = N.x - 3 * T; me.y = me.ty = N.y; me.kx = me.ky = 0; me.inv = Math.max(me.inv, 1); cam.x = me.x; cam.y = me.y;
-    shards(me.x, me.y - 20, ['#b48cff', '#e8dcff', '#fff'], 16, 240); glowAt(GL.soul, me.x, me.y - 20, 150, .6); sfx('go'); banner('Island ' + (hb.c + 2) + ' of 4', 'Four rooms, then the guardian wakes'); break; }
+    shards(me.x, me.y - 20, ['#b48cff', '#e8dcff', '#fff'], 16, 240); glowAt(GL.soul, me.x, me.y - 20, 150, .6); sfx('go'); banner(qName() + ' · Island ' + (hb.c + 2 - qS() / 5) + ' of 2', 'Four rooms, then the guardian wakes'); break; }
 }
 function drawHubs(x0, y0, x1, y1) {
   for (const hb of QW.hubs) { if (hb.x < x0 - 120 || hb.x > x1 + 120 || hb.y < y0 - 120 || hb.y > y1 + 120) continue; const base = hb.c * 5, lit = clamp(QS.cl - base, 0, 4) , done = QS.cl >= base + 5, woke = QS.act === base + 4 && !done;
@@ -1489,7 +1491,7 @@ function spawnRoom(R) {
   const ng = Math.min(6, 2 + Math.floor(R.i / 3)) + (old ? 1 : 0), ni = Math.min(4, 1 + Math.floor(R.i / 4));
   const pl = players(), pB = Math.min(.25, .03 + .06 * (pl - 1)), pR = Math.min(.5, .1 + .12 * (pl - 1)); // more players, more red (Enhanced) and blue (Immortal) skeletons; blue is always the rarer
   for (let i = 0; i < ng + ni; i++) { const p = freeSpot(R, 280), rr = Math.random(); makeFoe(kind(i < ng, i), p[0], p[1], R, pow, 0, rr < pB ? 2 : rr < pB + pR ? 1 : 0); }
-  for (let i = 0; i < 1 + (R.i % 3 === 0 ? 1 : 0); i++) { const p = freeSpot(R, 200); makeFoe('slime', p[0], p[1], R, 1); }
+  for (let i = 0; i < 2 + (R.i % 3 === 0 ? 1 : 0); i++) { const p = freeSpot(R, 200); if (i === 0 || Math.random() < .35) while ((QID + 1) % 3) QID++; makeFoe('slime', p[0], p[1], R, 1); } // the first slime in every room is a red healer
   if (n > 1) banner('Level ' + n, ng + ni + ' foes');
 }
 function foeStep(e, dt) { return e.hero === 'slime' ? slimeStep(e, dt) : nearPlayer(e) ? botStep(e, dt) : [0, 0]; }
@@ -1548,19 +1550,20 @@ function bossShot(e, k, x, y, a, ev) {
 function applyQS(q) {
   const act = clamp(q[0] | 0, -1, QN - 1), cl = clamp(q[1] | 0, 0, QN), t = num(q[2], 0) / 10, quiet = !QS.synced; QS.synced = true; QS.hpx = clamp(num(q[3], 10) / 10, 1, 4);
   if (Math.abs(t - QS.t) > .3) QS.t = t;
-  while (QS.cl < cl) { const i = QS.cl++; QW.rooms[i].state = 2; if (i < QN - 1) { openGate(i, quiet); if (!quiet) clearedBanner(i); } else if (!quiet) banner('Quest complete', ''); }
+  while (QS.cl < cl) { const i = QS.cl++; QW.rooms[i].state = 2; if (i < qE() - 1) { openGate(i, quiet); if (!quiet && i >= qS()) clearedBanner(i); } else if (!quiet) banner(qName() + ' complete', ''); }
   if (act > QS.act) { QS.act = act; QS.check = act; QS.cg = false; for (let i = QS.cl; i <= act; i++) QW.rooms[i].state = 1; const n = act + 1; if (!quiet) { if (n % 5 === 0) { banner('Level ' + n + ' · ' + BOSS[n / 5 - 1].name, 'Boss fight'); sfx('go'); } else if (n > 1) banner('Level ' + n, ''); } }
   if (q[4] && !QS.cg) { QS.cg = true; const cr = QW.cry[QS.act]; if (cr && !quiet && QS.act >= QS.cl) crystalFx(cr); }
 }
 function beginQuest() {
   setReach(1.4);
   myMid = cfg.mid; buildQuest(cfg.qseed || 1); QID = 0; B = []; GR = []; NV = []; FX = []; Q = []; TX = []; SW = []; IC = []; FIRE = []; PT.length = 0; GP.length = 0; match.t = 0;
-  Object.assign(QS, { cg: false, check: 0, act: -1, cl: 0, t: 0, deaths: 0, done: false, ban: null, boss: null, synced: false, hpx: 1 + .5 * (roster.length) });
+  Object.assign(QS, { cg: false, check: qS(), act: qS() - 1, cl: qS(), t: 0, deaths: 0, done: false, ban: null, boss: null, synced: false, hpx: 1 + .5 * (roster.length) });
+  for (let i = 0; i < qS(); i++) { QW.rooms[i].state = 2; if (i < QN - 1) openGate(i, true); }
   for (const e of [...ents.values()]) { if (e.isBot) ents.delete(e.id); else e.kbSeen = null; }
   prof.team = 0; let me = myEnt(); if (!me) { me = newEnt(Net.id, true); ents.set(Net.id, me); }
   me.name = prof.name; me.hero = prof.hero; me.team = 0; me.kb = {}; me.sup = 0; me.sh = []; me.first = true; me.lives = QLIVES; me.out = false; respawn(me);
   cam.x = me.x; cam.y = me.y; $('feed').textContent = ''; app.screen = 'play'; app.menu = false; show(null); hudOn(true); sfx('go');
-  $('goal').textContent = roster.length ? 'Team quest' : 'Quest'; banner('Island 1 of 4', roster.length ? 'Clear the four rooms together, then face the guardian here' : 'Clear the four rooms, then face the guardian here');
+  $('goal').textContent = roster.length ? 'Team quest' : 'Quest'; banner(qName() + ' · Island 1 of 2', roster.length ? 'Clear the four rooms together, then face the guardian here' : 'Clear the four rooms, then face the guardian here');
 }
 let qPrevMode = 0;
 function startRoomQuest() { if (!iAmHost) return; wakeAudio(); if (!cfg.quest) qPrevMode = cfg.mode; setCfg({ ph: 1, mid: (Math.random() * 1e9) | 0 || 1, mode: 1, quest: 1, qseed: (Math.random() * 1e9) | 0 || 1 }); }
@@ -1574,7 +1577,7 @@ const QLIVES = 8;
 const questOut = () => { const ps = [...ents.values()].filter(e => !e.q && !e.isBot); return ps.length > 0 && ps.every(e => e.out); };
 function questRespawn(e) {
   if (e.q) return;
-  const R = QW.rooms[QS.check], h = HERO[e.hero], idle = QS.act < 0 || R.state === 2, hb = hubOf(QS.cl), sx = idle ? hb.x - 3 * T : R.ex, sy = idle ? hb.y : R.ey; if (!e.first) QS.deaths++;
+  const R = QW.rooms[QS.check], h = HERO[e.hero], idle = QS.act < qS() || R.state === 2, hb = hubOf(QS.cl), sx = idle ? hb.x - 3 * T : R.ex, sy = idle ? hb.y : R.ey; if (!e.first) QS.deaths++;
   e.x = e.tx = sx + rand(-14, 14); e.y = e.ty = sy + rand(-14, 14); e.hp = h.hp; e.ammo = 3; e.alive = true; e.inv = 2; e.kx = e.ky = 0; e.slow = 0; e.frz = 0; e.scd = 0; e.guard = 0; e.stn = 0; e.haste = 0; e.sta = 1; e.tired = false; e.cd = .3; e.first = false;
 }
 function questFlow(dt) {
@@ -1588,30 +1591,30 @@ function questFlow(dt) {
   if (QS.done) return;
   if (questOut()) { QS.done = true; banner('Quest failed', 'Everyone is out of lives'); later(2.2, () => { if (iAmHost && cfg.quest && cfg.ph === 1) setCfg({ ph: 2 }); }); return; }
   const nx = QS.act + 1;
-  if (nx < QN && nx <= QS.cl) for (const o of ents.values()) { if (o.q || o.isBot || !o.alive || QW.roomOf[tileOf(o.x) + tileOf(o.y) * MW] !== nx) continue; QS.act = QS.check = nx; QS.cg = false; QW.rooms[nx].state = 1; spawnRoom(QW.rooms[nx]); break; }
+  if (nx < qE() && nx <= QS.cl) for (const o of ents.values()) { if (o.q || o.isBot || !o.alive || QW.roomOf[tileOf(o.x) + tileOf(o.y) * MW] !== nx) continue; QS.act = QS.check = nx; QS.cg = false; QW.rooms[nx].state = 1; spawnRoom(QW.rooms[nx]); break; }
   if (QS.act >= QS.cl) {
     let alive = 0; for (const e of ents.values()) if (e.q && e.room === QS.act && e.alive && e.hero !== 'slime') alive++;
     const cr = QW.cry[QS.act];
     if (cr && !QS.cg) for (const o of ents.values()) if (!o.q && !o.isBot && o.alive && Math.hypot(o.x - cr.x, o.y - cr.y) < 36) { QS.cg = true; crystalFx(cr); break; }
     if (!alive && (QS.cg || !cr)) { const i = QS.act; QS.cl = i + 1; QW.rooms[i].state = 2;
-      if (i < QN - 1) { openGate(i); clearedBanner(i); }
-      else { QS.done = true; banner('Quest complete', ''); later(1.6, () => { if (iAmHost && cfg.quest && cfg.ph === 1) setCfg({ ph: 2 }); }); } }
+      if (i < qE() - 1) { openGate(i); clearedBanner(i); }
+      else { QS.done = true; banner(qName() + ' complete', ''); later(1.6, () => { if (iAmHost && cfg.quest && cfg.ph === 1) setCfg({ ph: 2 }); }); } }
   }
 }
 function questWin() {
   app.screen = 'end'; app.menu = false; hudOn(false);
   const rows = tally().rows.filter(r => !r.bot), falls = rows.reduce((a, r) => a + r.d, 0), team = rows.length > 1;
-  const lost = questOut(); $('endTitle').textContent = lost ? 'Quest failed' : 'Quest complete';
-  if (lost) $('endLine').textContent = 'Out of lives on level ' + (QS.check + 1) + ' of ' + QN + ' after ' + fmt(QS.t) + '.'; else $('endLine').textContent = 'All 20 levels and four bosses cleared in ' + fmt(QS.t) + (team ? ' by a team of ' + rows.length : ' as ' + HERO[prof.hero].name) + ', with ' + falls + (falls === 1 ? ' fall.' : ' falls.');
+  const lost = questOut(); $('endTitle').textContent = qName() + (lost ? ' failed' : ' complete');
+  if (lost) $('endLine').textContent = 'Out of lives on level ' + (QS.check + 1 - qS()) + ' of 10 after ' + fmt(QS.t) + '.'; else $('endLine').textContent = 'All 10 levels and both guardians cleared in ' + fmt(QS.t) + (team ? ' by a team of ' + rows.length : ' as ' + HERO[prof.hero].name) + ', with ' + falls + (falls === 1 ? ' fall.' : ' falls.');
   const box = $('endList'); box.textContent = ''; if (team) for (const r of rows) box.append(rowEl(r.name, r.d + (r.d === 1 ? ' fall' : ' falls'), 't0' + (r.id === Net.id ? ' me' : '')));
   $('againBtn').textContent = 'Quest again'; $('againBtn').hidden = !iAmHost; $('backBtn').hidden = !iAmHost || Net.code === null; $('endNote').textContent = iAmHost ? '' : 'Waiting for the host to choose what happens next.';
   show('end'); sfx('go');
 }
 function questArrow(me) {
   const R = QW.rooms[QS.check]; if (!R) return; let tx, ty; const cr = QW.cry[R.i];
-  if (QS.act < 0) { tx = R.ex; ty = R.ey; }
+  if (QS.act < qS()) { tx = R.ex; ty = R.ey; }
   else if (R.state === 1 && cr && !QS.cg) { for (const e of ents.values()) if (e.q && e.room === R.i && e.alive && e.hero !== 'slime') return; tx = cr.x; ty = cr.y; }
-  else { if (R.state !== 2 || R.i >= QN - 1) return; const N = QW.rooms[R.i + 1], k = R.i % 5, hb = hubOf(R.i), far = Math.hypot(me.x - hb.x, me.y - hb.y) > 2400; tx = k === 3 || (k === 4 && !far) ? hb.x : N.ex; ty = k === 3 || (k === 4 && !far) ? hb.y : N.ey; }
+  else { if (R.state !== 2 || R.i >= qE() - 1) return; const N = QW.rooms[R.i + 1], k = R.i % 5, hb = hubOf(R.i), far = Math.hypot(me.x - hb.x, me.y - hb.y) > 2400; tx = k === 3 || (k === 4 && !far) ? hb.x : N.ex; ty = k === 3 || (k === 4 && !far) ? hb.y : N.ey; }
   const a = Math.atan2(ty - me.y, tx - me.x), d = Math.hypot(tx - me.x, ty - me.y); if (d < 90) return;
   const px = me.x + Math.cos(a) * 64, py = me.y - 4 + Math.sin(a) * 64, pulse = .6 + Math.sin(NOW * 6) * .3;
   ctx.save(); ctx.translate(px, py); ctx.rotate(a); ctx.globalAlpha = pulse;
@@ -1909,7 +1912,7 @@ function drawMini(me) { // a small map of the islands: rooms done, the room in p
   for (const R of QW.rooms) { if (!R || !R.state) continue; ctx.fillStyle = R.state === 2 ? 'rgba(110,225,130,.38)' : 'rgba(255,110,80,' + (.4 + Math.sin(NOW * 5) * .15) + ')'; ctx.fillRect(x0 + R.x0 * k, y0 + R.y0 * k, RW * k, RH * k); }
   for (const q of QW.heal) dot(q.x, q.y, 2, '#7dffa0');
   for (const hb of QW.hubs) if (hb.c < 3 && QS.cl >= hb.c * 5 + 5) dot(hb.x, hb.y, 2.6, '#c79bff');
-  const cr = QS.act >= 0 && !QS.cg ? QW.cry[QS.act] : null; if (cr) dot(cr.x, cr.y, 2.4, '#7fe6ff');
+  const cr = QS.act >= qS() && !QS.cg ? QW.cry[QS.act] : null; if (cr) dot(cr.x, cr.y, 2.4, '#7fe6ff');
   for (const e of ents.values()) { if (!e.alive) continue; if (e.q) { if (e.hero !== 'slime') dot(e.x, e.y, e.boss ? 2.6 : 1.3, '#ff5a48'); } else if (e !== me) dot(e.x, e.y, 2.4, '#8dff9a'); }
   dot(me.x, me.y, 3.6, '#07060c'); dot(me.x, me.y, 2.6, '#ffffff'); ctx.restore();
 }
@@ -1974,7 +1977,7 @@ function feed(killer, victim) { const box = $('feed'), d = document.createElemen
 const hv = {}; function set(id, v) { if (hv[id] !== v) { hv[id] = v; $(id).textContent = v; } }
 function hudTick() {
   const me = myEnt();
-  if (cfg.quest) { set('clock', fmt(QS.t)); const R = QW.rooms[QS.check]; const line = 'Level ' + (QS.check + 1) + ' / ' + QN + ' · ' + Math.round(QS.cl / QN * 100) + '% clear', sub = QS.act < 0 ? 'Cross a bridge to begin' : R.state === 2 ? (R.i >= QN - 1 ? 'Quest complete' : R.i % 5 === 3 ? 'Seal broken · back to the island' : R.i % 5 === 4 ? 'Step into the portal' : 'Gate open · follow the arrow') : (R.i + 1) % 5 === 0 ? 'Boss room' : (QW.cry[R.i] && !QS.cg ? 'Clear the room and take the crystal' : 'Clear the room') + ' · ' + crystalsGot() + '/' + crystalsAll();
+  if (cfg.quest) { set('clock', fmt(QS.t)); const R = QW.rooms[QS.check]; const line = qName() + ' · Level ' + (QS.check + 1 - qS()) + ' / 10 · ' + Math.round((QS.cl - qS()) * 10) + '% clear', sub = QS.act < qS() ? 'Cross a bridge to begin' : R.state === 2 ? (R.i >= qE() - 1 ? qName() + ' complete' : R.i % 5 === 3 ? 'Seal broken · back to the island' : R.i % 5 === 4 ? 'Step into the portal' : 'Gate open · follow the arrow') : (R.i + 1) % 5 === 0 ? 'Boss room' : (QW.cry[R.i] && !QS.cg ? 'Clear the room and take the crystal' : 'Clear the room') + ' · ' + crystalsGot() + '/' + crystalsAll();
     const key = line + '|' + sub; if (hv.score !== key) { hv.score = key; const s = $('score'); s.textContent = line; const sm = document.createElement('small'); sm.textContent = sub; s.append(sm); }
     const dead = me && !me.alive; $('respawn').hidden = !dead; if (dead) set('respawnT', me.out ? 'Out of lives · watching your team' : 'Back at the room entrance in ' + Math.max(1, Math.ceil(me.respawnT)) + ' · ' + me.lives + (me.lives === 1 ? ' life' : ' lives') + ' left'); return; }
   const t = tally(); set('clock', fmt(match.left));
@@ -2006,15 +2009,15 @@ function closePick() { const m = $('pickModal'); if (!m || m.hidden) return; m.h
 function lobbyTick() {
   const local = Net.code === null, joining = !local && Net.jt === 0;
   const list = [{ id: Net.id, name: prof.name, hero: prof.hero, team: prof.team, me: true }, ...roster];
-  const sig = JSON.stringify([list.map(p => [p.id, p.name, p.hero, p.team]), hostId, iAmHost, cfg.mode, cfg.bots, cfg.map, joining, Net.code]);
+  const sig = JSON.stringify([list.map(p => [p.id, p.name, p.hero, p.team]), hostId, iAmHost, cfg.mode, cfg.bots, cfg.map, cfg.rk, cfg.qm, joining, Net.code]);
   if (sig === lobbySig) return; lobbySig = sig;
   $('lobbyKind').textContent = local ? 'Practice room' : 'Room code'; $('lobbyCode').textContent = local ? 'SOLO' : Net.code.toUpperCase(); $('copyBtn').hidden = local;
   buildVersus(list); ROOMF.list = list; $('stageNote').textContent = (list.length > 4 ? '+' + (list.length - 4) + ' more players' + (cfg.bots ? ' · ' : '') : '') + (cfg.bots ? '+' + cfg.bots + (cfg.bots === 1 ? ' bot' : ' bots') : '');
   { const h = HERO[prof.hero]; $('roomName').textContent = h.name; $('roomRole').textContent = h.role; pipsInto($('roomPips'), h); if (!(window.V3D && V3D.show)) portrait($('roomCv'), prof.hero);
-    const qr = cfg.rk === 1; $('roomBrief').textContent = qr ? 'Team quest: clear the four rooms on each island, then beat its guardian. Every player has 8 lives.' : (local ? 'Practice room: brawl against bots on ' : 'PvP: brawl on ') + MAPS[cfg.map | 0].name + (cfg.mode ? ' in teams.' : ', free-for-all.') + ' First to ' + cfg.goal + ' knockouts wins.';
+    const qr = cfg.rk === 1; $('roomBrief').textContent = qr ? qName() + ': ' + (cfg.qm === 2 ? 'islands 3 and 4, levels 11 to 20' : 'islands 1 and 2, levels 1 to 10') + '. Clear the four rooms on each island, then beat its guardian. Every player has 8 lives.' : (local ? 'Practice room: brawl against bots on ' : 'PvP: brawl on ') + MAPS[cfg.map | 0].name + (cfg.mode ? ' in teams.' : ', free-for-all.') + ' First to ' + cfg.goal + ' knockouts wins.';
     if (RSEEN.code !== Net.code) { RSEEN.clear(); RSEEN.code = Net.code; RLOG.length = 0; roomLog(local ? 'Practice room opened.' : 'Room ' + Net.code.toUpperCase() + ' opened. Share the code so friends can join.', true); roomLog('Tap Space to guard for half a second; double-tap a direction to dash.'); roomLog('In the quest, HP only comes back in green healing circles and from red slimes.'); }
     const now = new Map(roster.map(p => [p.id, p.name])); for (const [id, n] of now) if (!RSEEN.has(id)) roomLog(n + ' has joined.', true); for (const [id, n] of RSEEN) if (id !== 'code' && !now.has(id)) { roomLog(n + ' has left.', true); RSEEN.delete(id); } for (const [id, n] of now) RSEEN.set(id, n); }
-  const qr2 = cfg.rk === 1; $('questRoomBtn').hidden = cfg.rk === 2; $('startBtn').hidden = qr2; document.querySelector('.wr-rules').hidden = qr2; $('mapNote').hidden = qr2;
+  const qr2 = cfg.rk === 1; $('questRoomBtn').hidden = cfg.rk === 2; $('missionSeg').hidden = !qr2; for (const b of $('missionSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.q === (cfg.qm === 2 ? 2 : 1))); $('questRoomBtn').textContent = 'Start ' + qName(); $('startBtn').hidden = qr2; document.querySelector('.wr-rules').hidden = qr2; $('mapNote').hidden = qr2;
   $('lobbyKind').textContent = qr2 ? (local ? 'Quest room · solo' : 'Quest room code') : local ? 'Practice room' : cfg.rk === 2 ? 'PvP room code' : 'Room code';
   $('teamSeg').hidden = !cfg.mode || qr2; for (const b of $('teamSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.t === prof.team));
   $('hostBox').hidden = !iAmHost; for (const b of $('modeSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.m === cfg.mode)); for (const b of $('mapSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.p === (cfg.map | 0))); $('mapNote').textContent = 'Map: ' + MAPS[cfg.map | 0].name;
@@ -2263,6 +2266,7 @@ $('botPlus').addEventListener('click', () => { if (iAmHost && cfg.bots < 4) setC
 $('startBtn').addEventListener('click', () => { if (iAmHost) startMatch(); });
 $('againBtn').addEventListener('click', () => { if (!iAmHost) return; if (cfg.quest) startRoomQuest(); else startMatch(); });
 $('questRoomBtn').addEventListener('click', startRoomQuest);
+for (const b of $('missionSeg').children) b.addEventListener('click', () => { if (iAmHost) { setCfg({ qm: +b.dataset.q }); lobbySig = ''; } });
 $('backBtn').addEventListener('click', () => { if (iAmHost) setCfg(cfg.quest ? { ph: 0, quest: 0, mode: qPrevMode } : { ph: 0 }); });
 $('menuBtn').addEventListener('click', () => toggleMenu(true)); $('resumeBtn').addEventListener('click', () => toggleMenu(false));
 $('soundBtn').addEventListener('click', () => { muted = !muted; $('soundBtn').textContent = 'Sound: ' + (muted ? 'off' : 'on'); });
