@@ -1526,7 +1526,7 @@ function players() { let n = 0; for (const o of ents.values()) if (!o.isBot) n++
 const GRADE = [null, { m: 1.1, tag: 'Enhanced', col: '#ff6a5a' }, { m: 1.25, tag: 'Immortal', col: '#6aa8ff' }];
 function foeInit(e, key, room, boss, grade) {
   e.q = true; e.isBot = true; e.team = 1; e.frz = 0; e.stn = 0; e.slow = 0; e.hero = key; e.room = room; e.rb = QW.rooms[room]; e.grade = !boss && (key === 'skel' || key === 'archer' || key === 'cinder' || key === 'thrower') ? clamp(grade | 0, 0, 2) : 0; e.pow = (1 + room * .07) * RX() * (e.grade ? GRADE[e.grade].m : 1);
-  if (boss) { const b = BOSS[boss - 1]; e.boss = boss; e.sc = b.sc; e.r = 30; e.mhp = Math.round(b.hp * QS.hpx); e.name = b.name; e.spd = key === 'ghoul' ? 135 : key === 'dog' ? 150 : key === 'cinder' ? 142 : key === 'brute' ? 118 : 115; QS.boss = e; }
+  if (boss) { const b = BOSS[boss - 1]; e.boss = boss; e.sc = b.sc; e.r = 30; e.mhp = Math.round(b.hp * .8 * QS.hpx); /* bosses run at 80% of their listed HP */ e.name = b.name; e.spd = key === 'ghoul' ? 135 : key === 'dog' ? 150 : key === 'cinder' ? 142 : key === 'brute' ? 118 : 115; QS.boss = e; }
   else { e.mhp = Math.round(HERO[key].hp * e.pow * QS.hpx); e.name = (e.grade ? GRADE[e.grade].tag + ' ' : '') + HERO[key].name; }
 }
 function makeFoe(key, x, y, R, pow, boss, grade) {
