@@ -18,6 +18,7 @@
 #gate .err{color:var(--oxblood);font-weight:600;min-height:1.2em}
 #gbtn{min-height:44px;display:flex;justify-content:center}
 #who{position:fixed;right:10px;top:10px;z-index:30;display:flex;gap:6px;align-items:center;font-size:13px;font-weight:700;letter-spacing:.04em}
+.lb-top #who{position:static;margin-left:4px}#who .gsign{background:#fff;color:#1f1f1f;border-color:#fff;font-weight:800}
 #who img{width:26px;height:26px;border-radius:50%}
 #who a,#who button{border:1px solid var(--line);background:var(--panel);padding:6px 9px;color:var(--bone);text-decoration:none;text-transform:uppercase;font-size:11px;letter-spacing:.08em;cursor:pointer}`;
   function gate(msg) {
@@ -54,10 +55,11 @@
   async function loadGear() { try { const j = await (await fetch('/api/gear')).json(); dispatchEvent(new CustomEvent('hh-gear', { detail: j })); } catch (e) {} }
   window.hhLoot = async boss => { const r = await fetch('/api/loot', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ boss: !!boss }) }); return r.ok ? r.json() : null; };
   function badge() {
-    let w = $('who'); if (!w) { w = document.createElement('div'); w.id = 'who'; document.body.append(w); }
+    let w = $('who'); if (!w) { w = document.createElement('div'); w.id = 'who'; const top = document.querySelector('.lb-top'); (top || document.body).append(w); }
     w.textContent = '';
     if (me.picture) { const i = document.createElement('img'); i.src = me.picture; i.alt = ''; i.referrerPolicy = 'no-referrer'; w.append(i); }
     const n = document.createElement('span'); n.textContent = me.name + (me.kind === 'guest' ? ' (guest)' : ''); w.append(n);
+    if (me.kind === 'guest' && cfg.clientId) { const s = document.createElement('button'); s.type = 'button'; s.className = 'gsign'; s.textContent = 'Sign in with Google'; s.title = 'Sign in to keep your gear'; s.onclick = () => gate('Sign in with Google to keep the gear you find in quests.'); w.append(s); }
     if (me.owner) { const a = document.createElement('a'); a.href = '/admin'; a.target = '_blank'; a.textContent = 'Monitor'; w.append(a); }
     const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Sign out';
     b.onclick = async () => { await fetch('/api/logout', { method: 'POST' }); try { google.accounts.id.disableAutoSelect(); } catch (e) {} location.reload(); };
