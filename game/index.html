@@ -970,7 +970,7 @@ function update(dt) {
   }
   for (let i = GR.length - 1; i >= 0; i--) { const g = GR[i]; g.t += dt; if (g.t >= g.dur) { if (g.fire) { FIRE.push({ x: g.tx, y: g.ty, R: g.R, t: 0, dur: g.acid ? 4.5 : 4, dps: g.acid ? 10 : 8, acid: !!g.acid, owner: g.owner, team: g.team, tk: new Map() }); shards(g.tx, g.ty, g.acid ? ['#8fe36a', '#d6ff9a', '#3f6b3a'] : ['#ff7b39', '#ffcf3a', '#5a4a3a'], 18, 260); glowAt(g.acid ? GL.acid : GL.ember, g.tx, g.ty, g.R * 1.8, .4); sfx('boom', g.tx, g.ty); }
       else if (g.acid) { blast(g.tx, g.ty, g.R, g.dmg, g.owner, g.team, 0, false); shards(g.tx, g.ty, ['#8fe36a', '#d6ff9a', '#e8fff0'], 10, 200); glowAt(GL.acid, g.tx, g.ty, g.R * 1.6, .3); }
-      else { blast(g.tx, g.ty, g.R, g.dmg, g.owner, g.team, g.slow, g.ice); if (g.stun) { glowAt(GL.white, g.tx, g.ty, g.R * 2.2, .35); for (const o of ents.values()) if (o.mine && o.alive && o.inv <= 0 && !o.boss && hostile(g.owner, g.team, o) && Math.hypot(o.x - g.tx, o.y - g.ty) < g.R + o.r) { o.frz = Math.max(o.frz || 0, 1.3); o.stn = 1.3; } } }
+      else { blast(g.tx, g.ty, g.R, g.dmg, g.owner, g.team, g.slow, g.ice); if (g.stun) { glowAt(GL.white, g.tx, g.ty, g.R * 2.2, .35); for (const o of ents.values()) if (o.mine && o.alive && (o.inv <= 0 || o.boss) && !o.leap && hostile(g.owner, g.team, o) && Math.hypot(o.x - g.tx, o.y - g.ty) < g.R + o.r) { if (o.boss) { if (NOW < (o.stImm || 0)) { TX.push({ x: o.x, y: o.y - 110, v: 'RESIST', life: .7 }); continue; } o.stImm = NOW + 5; o.dash = 0; o.frz = Math.max(o.frz || 0, .9); o.stn = .9; } else { o.frz = Math.max(o.frz || 0, 1.3); o.stn = 1.3; } TX.push({ x: o.x, y: o.y - (o.boss ? 110 : 80), v: 'STUNNED', life: .8 }); } } }
       GR.splice(i, 1); } }
   for (let i = FIRE.length - 1; i >= 0; i--) { const z = FIRE[i]; z.t += dt; if (z.t >= z.dur) { FIRE.splice(i, 1); continue; }
     for (const o of ents.values()) { if (!o.mine || !o.alive || o.inv > 0 || !hostile(z.owner, z.team, o) || Math.hypot(o.x - z.x, o.y - z.y) > z.R + o.r * .5) continue; const nx = z.tk.get(o.id) || 0; if (z.t < nx) continue; z.tk.set(o.id, z.t + .5); hurt(o, z.dps || 8, z.owner, 0, 0, 0); charge(z.owner, z.dps || 8); } }
@@ -1301,13 +1301,14 @@ function foeStep(e, dt) { return e.hero === 'slime' ? slimeStep(e, dt) : nearPla
 function bossStep(e, dt) {
   const tg = nearPlayer(e); if (!tg) return [0, 0];
   const dx = tg.x - e.x, dy = tg.y - e.y, d = Math.hypot(dx, dy) || 1, b = BOSS[e.boss - 1], enr = e.hp < e.mhp * .5, a = Math.atan2(dy, dx);
-  e.bt -= dt * (enr ? 1.25 : 1);
+  if (!(e.stn > 0)) e.bt -= dt * (enr ? 1.25 : 1);
   if (e.leap) {
     const L = e.leap; L.t += dt; const k = Math.min(1, L.t / L.dur);
     e.x = e.tx = L.sx + (L.tx - L.sx) * k; e.y = e.ty = L.sy + (L.ty - L.sy) * k; e.inv = .1; e.a = Math.atan2(L.ty - L.sy, L.tx - L.sx); e.aimT = .2;
     if (k >= 1) { e.leap = null; e.inv = 0; emit(e, 'Z', L.tx, L.ty, e.a); if (L.more > 0) later(.35, () => { if (e.alive && e.mine) leapAt(e, L.more - 1); }); }
     return [0, 0];
   }
+  if (e.stn > 0) return [0, 0]; // stunned: no charge, no slam, the attack timer waits
   if (e.dash > 0) { e.dash -= dt; return [e.ddx * 2.8, e.ddy * 2.8]; }
   if (e.bt <= 0) { const p = b.pats[e.pat++ % b.pats.length]; bossAttack(e, p, a, enr, tg); e.bt = 2.6; }
   if (e.hero === 'ghoul' && d < 150 && e.cd <= 0 && e.ammo >= 1) { if (attack(e, a)) e.cd = 1.7; }
