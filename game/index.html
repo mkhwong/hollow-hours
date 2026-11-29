@@ -1139,6 +1139,7 @@ function update(dt) {
       const px = e.x, py = e.y, k = Math.min(1, dt * 14); e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; e.vx = (e.x - px) / dt; e.vy = (e.y - py) / dt; e.rv -= dt;
     }
     e.moving = Math.hypot(e.vx, e.vy) > 25; if (e.moving) e.step += dt * 11; if (e.alive && HERO[e.hero].sec && Math.hypot(e.vx, e.vy) > 520) glowAt(GL.gold, e.x, e.y - 22, 20, .22); if (e.sw > 0) e.sw = Math.max(0, e.sw - dt * 1.7);
+    if (e.guardV > 0 && !e.gOn && e.alive) { e.gOn = true; if (TX.length < 40) TX.push({ x: e.x, y: e.y - 92, v: 'GUARD', life: .7 }); } else if (!(e.guardV > 0)) e.gOn = false;
     if (e.guardV > 0) e.guardV -= dt; if (e.dashV > 0) { e.dashV -= dt; if (!e.mine && Math.hypot(e.vx, e.vy) > 40) e.dashA = Math.atan2(e.vy, e.vx); }
     if (e.lv) { const L = e.lv; L.t += dt; const k = Math.min(1, L.t / L.dur); e.jz = Math.sin(k * Math.PI) * L.h; if (k > .58 && !L.sw) { L.sw = 1; e.sw = 1; } if (k >= 1) { e.lv = null; e.jz = 0; } }
     if (e.dashT > 0) { e.dashT -= dt; if (me && me.alive && !e.dashHitMe && Math.hypot(me.x - e.x, me.y - e.y) < e.r + me.r + 14) { e.dashHitMe = true; hurt(me, 22 + (e.boss || 1) * 4, e.id, me.x - e.x, me.y - e.y, 520); } }
@@ -1902,6 +1903,10 @@ function render(dt) {
   ctx.globalCompositeOperation = 'lighter';
   if (play) {
     for (const e of ents.values()) if (e.vis) entGlow(e);
+    for (const e of ents.values()) if (e.guardV > 0 && e.alive && e.vis !== false) { // a glowing shield outline around a guarding fighter
+      const k = Math.min(1, e.guardV / .12), pu = .75 + Math.sin(NOW * 10) * .2, cx = e.x, top = e.y - 96, w = 40, bot = e.y + 14;
+      ctx.beginPath(); ctx.moveTo(cx, top); ctx.quadraticCurveTo(cx + w * .55, top + 10, cx + w, top + 4); ctx.lineTo(cx + w, top + 50); ctx.quadraticCurveTo(cx + w * .9, bot - 26, cx, bot); ctx.quadraticCurveTo(cx - w * .9, bot - 26, cx - w, top + 50); ctx.lineTo(cx - w, top + 4); ctx.quadraticCurveTo(cx - w * .55, top + 10, cx, top); ctx.closePath();
+      ctx.globalAlpha = .12 * k; ctx.fillStyle = '#ffd98a'; ctx.fill(); ctx.globalAlpha = pu * k; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(232,170,80,.8)'; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff3cf'; ctx.stroke(); ctx.globalAlpha = 1; }
     for (const b of B) { if (b.kind === 0) { ctx.globalAlpha = .55; ctx.strokeStyle = '#ff7b39'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(b.x - b.vx * .035, b.y - b.vy * .035); ctx.lineTo(b.x, b.y); ctx.stroke(); lit(GL.ember, b.x, b.y, 16, .8); } else if (b.kind === 1) lit(GL.gold, b.x, b.y, b.r * 3.4, .85); else if (b.kind === 5) lit(GL.moon, b.x, b.y, b.r * 2.8, .85); else if (b.kind === 6) lit(GL.ember, b.x, b.y, b.r * 4, .9); else if (b.kind === 7) lit(GL.gold, b.x, b.y, 18, .35); else lit(GL.gold, b.x, b.y, 13, b.kind === 2 ? .7 : .3); }
     for (const g of GR) { const k = g.t / g.dur; lit(g.ice ? GL.moon : GL.soul, g.sx + (g.tx - g.sx) * k, g.sy + (g.ty - g.sy) * k - Math.sin(k * Math.PI) * 90, 24, .8); }
   }
