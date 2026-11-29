@@ -73,7 +73,8 @@ p{margin:0;line-height:1.4}
 #heroInfo b{color:var(--ember)}
 #heroInfo p{margin:0 0 8px}#heroInfo p:last-child{margin:0}#heroInfo em{font-style:normal;font-weight:700;color:var(--bone)}
 #openList{height:300px;overflow-y:scroll;gap:4px;align-content:start;flex-shrink:0;padding-right:6px;scrollbar-width:thin;scrollbar-color:#d9b25f rgba(236,227,204,.1)}#openList::-webkit-scrollbar{width:8px}#openList::-webkit-scrollbar-track{background:rgba(236,227,204,.08)}#openList::-webkit-scrollbar-thumb{background:#d9b25f;border-radius:4px}#openList .item{flex-shrink:0;grid-template-columns:1fr auto auto auto;cursor:pointer;gap:0 10px;padding:5px 10px;font-size:14px;border-left-color:var(--ember)}#openList .item small{grid-row:1;grid-column:2;font-size:10.5px}#openList .item b{font-size:16px;grid-column:3}#openList .item i{grid-column:4;font-style:normal;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#1a1408;background:linear-gradient(#ffe29a,#e8b04a);padding:4px 9px;border-radius:3px}#openList .item:hover{border-color:var(--ember)}
-@media (max-width:900px),(max-height:520px){#openList{height:auto;max-height:300px}}#openList .empty{font-size:12.5px;color:var(--dim);background:var(--panel);border:1px dashed var(--line);padding:9px 11px;line-height:1.4}#openCount{color:var(--ember)}#openMore{display:block;font-size:11px;color:var(--dim);text-align:right;margin-top:3px;letter-spacing:.04em}#openMore:empty{display:none}
+@media (max-width:900px),(max-height:520px){#openList{height:auto;max-height:300px}}#openList .empty{font-size:12.5px;color:var(--dim);background:var(--panel);border:1px dashed var(--line);padding:9px 11px;line-height:1.4}#openCount{color:var(--ember)}
+.chat{display:flex;flex-direction:column;min-height:0;flex:1 1 160px;background:var(--panel);border:1px solid var(--line)}#chatLog{flex:1;min-height:120px;max-height:30vh;overflow-y:auto;padding:8px 10px;font-size:13px;line-height:1.4;display:flex;flex-direction:column;gap:3px}#chatLog b{color:var(--ember);font-weight:700}#chatLog .me b{color:#ffd98a}#chatLog .sys{color:var(--dim);font-size:12px}#chatForm{display:flex;border-top:1px solid var(--line)}#chatIn{flex:1;min-width:0;background:transparent;border:0;padding:8px 10px;font-size:14px}#chatForm button{padding:0 12px;font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ember)}#openMore{display:block;font-size:11px;color:var(--dim);text-align:right;margin-top:3px;letter-spacing:.04em}#openMore:empty{display:none}
 .lb-info .note{font-size:12.5px;line-height:1.4;max-height:24vh;overflow:auto}
 .cta{font-family:var(--display);font-size:22px;letter-spacing:.05em;background:var(--ember);color:#1a120a;padding:14px 18px;text-transform:uppercase}
 .cta:active:not(:disabled){transform:translateY(1px)}
@@ -264,6 +265,8 @@ p{margin:0;line-height:1.4}
       <div class="lb-join"><input id="codeIn" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button id="joinBtn" type="button" disabled>Join</button></div>
       <h3>Warm up</h3>
       <button class="mode" id="practiceBtn" type="button"><b>Practice</b><small>On this device only, no code</small></button>
+      <h3>Game chat</h3>
+      <div class="chat"><div id="chatLog" aria-live="polite"></div><form id="chatForm" autocomplete="off"><input id="chatIn" type="text" maxlength="120" placeholder="Say something…" aria-label="Chat message"><button type="submit">Send</button></form></div>
     </aside>
     <section class="lb-stage" aria-live="polite">
       <canvas id="featCv" width="560" height="560" data-hq="1" aria-label="Drag to turn your fighter"></canvas><span class="spin-hint">Drag to turn</span>
@@ -807,7 +810,7 @@ const Net = {
   },
   peers() { return this.nr ? this.nr.peers() : []; },
   send(o) { if (this.nr) this.nr.presence(o).catch(() => {}); },
-  lobby(o) { if (this.ns) this.ns.presence(o).catch(() => {}); },
+  lobby(o) { this.pr = Object.assign(this.pr || {}, o); if (this.ns) this.ns.presence(this.pr).catch(() => {}); }, // merged, so the room ad and the chat ride together
   async leave() {
     for (const f of this.off) { try { f(); } catch (e) {} } this.off = [];
     if (this.nr) { const r = this.nr; this.nr = null; try { await r.leave(); } catch (e) {} }
@@ -2078,9 +2081,29 @@ function showEnd() {
 let homeMsg = '';
 function netLine() {
   const ok = !!Net.ns; $('joinBtn').disabled = !ok;
-  $('netLine').textContent = homeMsg || (!Net.ready ? 'Connecting to rooms…' : ok ? 'Rooms are live. Friends need this page open to join, so share the page with them first.' : 'Online rooms are not available in this view: Create room opens a room on this device only. Open the page from Claude while signed in to play with others.');
+  $('netLine').textContent = homeMsg || ''; $('netLine').hidden = !homeMsg; // only errors (room full, bad code) show here
 }
-function roomsTick() {
+const CHAT = { mine: [], last: 0, sig: '' }, ctext = v => String(v || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+function sendChat(text) {
+  text = ctext(text); if (!text) return; if (!Net.ns) { chatTick(true); return; }
+  const now = Date.now(); if (now - CHAT.last < 800) return; CHAT.last = now;
+  CHAT.mine.push([Math.random().toString(36).slice(2, 8), now, text]); CHAT.mine = CHAT.mine.filter(m => now - m[1] < 15 * 60e3).slice(-8);
+  Net.lobby({ chn: prof.name, ch: CHAT.mine }); chatTick(true);
+}
+function chatTick(force) {
+  const box = $('chatLog'); if (!box) return;
+  if (!Net.ns) { if (CHAT.sig !== 'off') { CHAT.sig = 'off'; box.innerHTML = '<div class="sys">Chat works when the page is opened from Claude while signed in, or on the hosted site.</div>'; } return; }
+  const all = [], now = Date.now();
+  for (const p of Net.ns.peers()) { const pr = p.presence, me = p.isMe && p.sameTab; if (!pr || !Array.isArray(pr.ch)) continue; const nm = clean(pr.chn || pr.hn || '') || 'Someone';
+    for (const m of pr.ch.slice(-8)) { if (!Array.isArray(m) || typeof m[2] !== 'string') continue; const t = num(m[1], 0); if (now - t > 15 * 60e3) continue; all.push({ id: String(m[0]), t, nm, txt: ctext(m[2]), me }); } }
+  for (const m of CHAT.mine) if (!all.some(a => a.id === m[0])) all.push({ id: m[0], t: m[1], nm: prof.name, txt: m[2], me: true });
+  all.sort((a, b) => a.t - b.t); const list = all.slice(-60), sig = list.map(m => m.id).join('|');
+  if (sig === CHAT.sig && !force) return; CHAT.sig = sig; const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 20; box.textContent = '';
+  if (!list.length) { const d = document.createElement('div'); d.className = 'sys'; d.textContent = 'No messages yet. Say hi to everyone on the page.'; box.append(d); }
+  for (const m of list) { const d = document.createElement('div'); if (m.me) d.className = 'me'; const b = document.createElement('b'); b.textContent = m.nm + ': '; d.append(b, m.txt); box.append(d); }
+  if (stick || force) box.scrollTop = box.scrollHeight;
+}
+function roomsTick() { chatTick();
   if (app.screen !== 'home') return; const box = $('openList');
   if (!Net.ns) { if (roomsTick.sig !== 'off') { roomsTick.sig = 'off'; box.innerHTML = '<div class="empty">Room list shows here when the page is opened from Claude while signed in.</div>'; $('openCount').textContent = ''; } return; }
   const seen = new Map(); for (const p of Net.ns.peers()) { const pr = p.presence; if (!pr || typeof pr.rm !== 'string' || !/^[a-z0-9]{4}$/.test(pr.rm) || (p.isMe && p.sameTab)) continue; if ((pr.ph | 0) !== 0) continue; seen.set(pr.rm, { hn: clean(pr.hn || '') || 'Someone', pc: clamp(pr.pc | 0, 1, 99), ph: pr.ph | 0, rk: pr.rk | 0 }); }
@@ -2297,6 +2320,7 @@ $('createBtn').addEventListener('click', () => newRoom(1));
 $('createPvpBtn').addEventListener('click', () => newRoom(2));
 $('joinBtn').addEventListener('click', () => { const c = $('codeIn').value.trim().toLowerCase(); if (!/^[a-z0-9]{4}$/.test(c)) { homeMsg = 'Room codes are four letters or digits.'; netLine(); return; } homeMsg = ''; enterRoom(c); });
 $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
+$('chatForm').addEventListener('submit', e => { e.preventDefault(); sendChat($('chatIn').value); $('chatIn').value = ''; });
 $('practiceBtn').addEventListener('click', () => { homeMsg = ''; enterRoom(null, 2); });
 
 $('leaveBtn').addEventListener('click', () => goHome()); $('endLeaveBtn').addEventListener('click', () => goHome()); $('quitBtn').addEventListener('click', () => goHome());
