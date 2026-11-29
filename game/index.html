@@ -72,7 +72,8 @@ p{margin:0;line-height:1.4}
 #heroInfo{font-size:14px;line-height:1.4;background:var(--panel);border:1px solid var(--line);padding:10px 12px}
 #heroInfo b{color:var(--ember)}
 #heroInfo p{margin:0 0 8px}#heroInfo p:last-child{margin:0}#heroInfo em{font-style:normal;font-weight:700;color:var(--bone)}
-#openList{max-height:22vh;overflow:auto}#openList .empty{font-size:12.5px;color:var(--dim);background:var(--panel);border:1px dashed var(--line);padding:9px 11px;line-height:1.4}#openCount{color:var(--ember)}
+#openList{height:352px;overflow:auto;gap:4px;align-content:start;flex-shrink:0}#openList .item{grid-template-columns:1fr auto auto;gap:0 10px;padding:5px 10px;font-size:14px;border-left-color:var(--ember)}#openList .item small{grid-row:1;grid-column:2;font-size:10.5px}#openList .item b{font-size:16px;grid-column:3}
+@media (max-width:900px),(max-height:520px){#openList{height:auto;max-height:352px}}#openList .empty{font-size:12.5px;color:var(--dim);background:var(--panel);border:1px dashed var(--line);padding:9px 11px;line-height:1.4}#openCount{color:var(--ember)}
 .lb-info .note{font-size:12.5px;line-height:1.4;max-height:24vh;overflow:auto}
 .cta{font-family:var(--display);font-size:22px;letter-spacing:.05em;background:var(--ember);color:#1a120a;padding:14px 18px;text-transform:uppercase}
 .cta:active:not(:disabled){transform:translateY(1px)}
@@ -2031,7 +2032,7 @@ function roomsTick() {
   const seen = new Map(); for (const p of Net.ns.peers()) { const pr = p.presence; if (!pr || typeof pr.rm !== 'string' || !/^[a-z0-9]{4}$/.test(pr.rm) || (p.isMe && p.sameTab)) continue; if ((pr.ph | 0) !== 0) continue; seen.set(pr.rm, { hn: clean(pr.hn || '') || 'Someone', pc: clamp(pr.pc | 0, 1, 99), ph: pr.ph | 0 }); }
   const sig = JSON.stringify([...seen]); if (sig === roomsTick.sig) return; roomsTick.sig = sig;
   box.textContent = ''; $('openCount').textContent = seen.size ? '· ' + seen.size : ''; if (!seen.size) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'No rooms waiting right now. Create one and share the code.'; box.append(d); }
-  for (const [code, r] of seen) { const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; const n = document.createElement('span'); n.textContent = r.hn + "'s room"; const c = document.createElement('b'); c.textContent = code.toUpperCase(); const s = document.createElement('small'); s.textContent = r.pc + (r.pc === 1 ? ' player' : ' players') + ' · waiting · tap to join'; b.append(n, c, s); b.addEventListener('click', () => enterRoom(code)); box.append(b); }
+  for (const [code, r] of seen) { const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; const n = document.createElement('span'); n.textContent = r.hn + "'s room"; const c = document.createElement('b'); c.textContent = code.toUpperCase(); const s = document.createElement('small'); s.textContent = r.pc + (r.pc === 1 ? ' player' : ' players'); b.append(n, c, s); b.addEventListener('click', () => enterRoom(code)); box.append(b); }
 }
 let uiT = 0, pubT = 0, advT = 0;
 function uiTick(dt) {
