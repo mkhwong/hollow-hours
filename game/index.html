@@ -2061,6 +2061,8 @@ try {
   const tv = new THREE.Vector3(), box = new THREE.Box3();
   const pt = o => { o.getWorldPosition(tv); tv.project(cam); return [((tv.x * .5 + .5) * CW - FX) * PX, ((-tv.y * .5 + .5) * CH - FY) * PX, tv.z]; };
   const M = {}; let refH = 0;
+  let MISS = 0; (function mt() { MISS = 0; requestAnimationFrame(mt); })();
+  const TAU3 = Math.PI * 2, DIRS = 16, PHS = 8, CCW = 130, CCH = 169, CMAX = 800, CACHE = new Map(), TMP = document.createElement('canvas'); TMP.width = CCW; TMP.height = CCH;
   async function load(name) {
     const gltf = await new Promise((res, rej) => bytes(GZ[name]).then(b => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(b, '', res, rej), rej));
     const root = new THREE.Group(), m = gltf.scene; root.add(m); root.visible = false; sc.add(root);
@@ -2086,21 +2088,34 @@ try {
       let want = Math.PI / 2 - dir, cur = e.y3 === undefined ? want : e.y3, d = want - cur;
       d = Math.atan2(Math.sin(d), Math.cos(d)); cur += d * Math.min(1, .35 + (an.moving ? .1 : 0)); e.y3 = cur;
       const ph = an.moving ? (((an.step * .7) / (Math.PI * 2)) % 1 + 1) % 1 : .5;
-      D.root.visible = true; D.root.rotation.y = cur; D.mix.setTime(ph * D.clip.duration); for (const [o, q] of D.lock) o.quaternion.copy(q);
-      if (D.arms && e.sw > 0) { const ang = swingAng(1 - e.sw) * SWDIR; for (const [o, q] of D.arms) o.quaternion.copy(q); D.m.updateMatrixWorld(true);
-        const o = D.arms[0][0]; o.parent.getWorldQuaternion(pq); ax.set(1, 0, 0).applyQuaternion(D.root.quaternion).applyQuaternion(pq.invert()); o.quaternion.premultiply(sq.setFromAxisAngle(ax, ang)); }
-      D.hips.position.x = D.h0.x; D.hips.position.z = D.h0.z;
-      const breathe = an.moving ? 0 : Math.sin(an.t * 2.4) * .012, s = refH / D.h * (HEIGHT[key] || 1);
-      D.root.scale.set(s * (1 + kick * .04), s * (1 - kick * .04 + breathe), s * (1 + kick * .04));
-      D.root.position.set(-Math.sin(cur) * kick * .05, 0, -Math.cos(cur) * kick * .05);
-      D.root.updateMatrixWorld(true); r.render(sc, cam); D.root.visible = false;
-      e.m3 = { L: pt(D.L), R: pt(D.R), H: pt(D.H), B: pt(D.hips) };
-      sg.globalCompositeOperation = 'copy'; sg.drawImage(r.domElement, 0, 0);
-      sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#07060c'; sg.fillRect(0, 0, CW, CH);
-      const X = -FX * PX, Y = -FY * PX, Wd = CW * PX, Ht = CH * PX, o = 1.6;
-      g.drawImage(sil, X - o, Y, Wd, Ht); g.drawImage(sil, X + o, Y, Wd, Ht); g.drawImage(sil, X, Y - o, Wd, Ht); g.drawImage(sil, X, Y + o, Wd, Ht);
-      g.drawImage(r.domElement, X, Y, Wd, Ht);
-      if (flash) { sg.fillStyle = '#fff4e8'; sg.fillRect(0, 0, CW, CH); g.save(); g.globalAlpha = .75; g.drawImage(sil, X, Y, Wd, Ht); g.restore(); }
+      const X = -FX * PX, Y = -FY * PX, Wd = CW * PX, Ht = CH * PX, swing = D.arms && e.sw > 0;
+      // Each pose is rendered once into a small canvas and reused: reading the 3D canvas back every frame for every fighter was the big slowdown.
+      const db = ((Math.round(cur / (TAU3 / DIRS)) % DIRS) + DIRS) % DIRS, pb = an.moving ? Math.floor(ph * PHS) % PHS : -1, ck = key + gr + '|' + db + '|' + pb;
+      let C = swing ? null : CACHE.get(ck);
+      if (!C && !swing && MISS >= 3) { // spread new poses over several frames: borrow the nearest pose already drawn
+        for (let k = 0; k <= DIRS / 2 && !C; k++) for (const dd of k ? [db + k, db - k] : [db]) { const d2 = ((dd % DIRS) + DIRS) % DIRS; C = CACHE.get(key + gr + '|' + d2 + '|' + pb) || CACHE.get(key + gr + '|' + d2 + '|-1'); if (C) break; } }
+      if (!C) { MISS++;
+        const yaw = swing ? cur : db * TAU3 / DIRS, ph2 = swing ? ph : pb < 0 ? .5 : (pb + .5) / PHS;
+        D.root.visible = true; D.root.rotation.y = yaw; D.mix.setTime(ph2 * D.clip.duration); for (const [o, q] of D.lock) o.quaternion.copy(q);
+        if (swing) { const ang = swingAng(1 - e.sw) * SWDIR; for (const [o, q] of D.arms) o.quaternion.copy(q); D.m.updateMatrixWorld(true);
+          const o = D.arms[0][0]; o.parent.getWorldQuaternion(pq); ax.set(1, 0, 0).applyQuaternion(D.root.quaternion).applyQuaternion(pq.invert()); o.quaternion.premultiply(sq.setFromAxisAngle(ax, ang)); }
+        D.hips.position.x = D.h0.x; D.hips.position.z = D.h0.z;
+        const s = refH / D.h * (HEIGHT[key] || 1); D.root.scale.set(s, s, s); D.root.position.set(0, 0, 0);
+        D.root.updateMatrixWorld(true); r.render(sc, cam); D.root.visible = false;
+        const m3 = { L: pt(D.L), R: pt(D.R), H: pt(D.H), B: pt(D.hips) };
+        sg.globalCompositeOperation = 'copy'; sg.drawImage(r.domElement, 0, 0);
+        sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#07060c'; sg.fillRect(0, 0, CW, CH);
+        const cv = swing ? TMP : document.createElement('canvas'); if (!swing) { cv.width = CCW; cv.height = CCH; } const cg = cv.getContext('2d'), k = CCW / CW, o = 1.6 / PX * k;
+        cg.clearRect(0, 0, CCW, CCH); cg.drawImage(sil, -o, 0, CCW, CCH); cg.drawImage(sil, o, 0, CCW, CCH); cg.drawImage(sil, 0, -o, CCW, CCH); cg.drawImage(sil, 0, o, CCW, CCH); cg.drawImage(r.domElement, 0, 0, CCW, CCH);
+        C = { cv, m3, f: null };
+        if (!swing) { CACHE.set(ck, C); if (CACHE.size > CMAX) CACHE.delete(CACHE.keys().next().value); }
+      } else { CACHE.delete(ck); CACHE.set(ck, C); }
+      e.m3 = C.m3;
+      const breathe = an.moving ? 0 : Math.sin(an.t * 2.4) * .012, kx = 1 + kick * .04, ky = 1 - kick * .04 + breathe;
+      g.save(); g.scale(kx, ky); g.drawImage(C.cv, X, Y, Wd, Ht);
+      if (flash) { if (!C.f) { const f = document.createElement('canvas'); f.width = CCW; f.height = CCH; const fg = f.getContext('2d'); fg.drawImage(C.cv, 0, 0); fg.globalCompositeOperation = 'source-in'; fg.fillStyle = 'rgba(255,244,232,.75)'; fg.fillRect(0, 0, CCW, CCH); if (!swing) C.f = f; else { g.drawImage(f, X, Y, Wd, Ht); } }
+        if (C.f) g.drawImage(C.f, X, Y, Wd, Ht); }
+      g.restore();
       return true;
     }
   };
