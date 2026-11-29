@@ -88,6 +88,7 @@ p{margin:0;line-height:1.4}
 .item b{font-family:var(--display);font-weight:400;font-size:20px;font-variant-numeric:tabular-nums}
 .code{font-family:var(--display);font-size:clamp(54px,20vw,96px);letter-spacing:.14em;line-height:1;color:var(--ember)}
 .seg{display:flex;border:1px solid var(--line)}
+.mlist{display:flex;flex-direction:column;gap:6px;margin-top:8px}.mlist button{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px;text-align:left;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--dim)}.mlist b{font-family:var(--display);font-weight:400;font-size:20px;letter-spacing:.04em}.mlist small{font-size:12px;color:var(--dim);letter-spacing:.04em}.mlist button[aria-pressed=true]{border-left-color:var(--moon);background:linear-gradient(90deg,rgba(157,184,255,.2),var(--panel) 70%)}.mlist button[aria-pressed=true] b{color:var(--moon)}.mlist button[aria-pressed=true]::after{content:'Selected';grid-column:3;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--moon)}
 .seg button{flex:1;padding:11px 8px;font-weight:700;font-size:14px;letter-spacing:.06em;text-transform:uppercase;background:var(--panel)}
 .seg button[aria-pressed="true"]{background:var(--bone);color:#14131a}
 #lobbyHero{flex-wrap:wrap}#lobbyHero button{flex:1 1 30%}
@@ -257,7 +258,7 @@ p{margin:0;line-height:1.4}
     </header>
     <aside class="lb-modes">
       <h3>Play</h3>
-      <button class="mode m-quest" id="createBtn" type="button"><b>Create quest room</b><small>Team quest through 20 levels, solo is fine</small></button>
+      <button class="mode m-quest" id="createBtn" type="button"><b>Create quest room</b><small>Team quest: Mission 01 or 02, solo is fine</small></button>
       <button class="mode m-pvp" id="createPvpBtn" type="button"><b>Create PvP room</b><small>Brawl on a map: free-for-all or teams, with bots</small></button>
       <div class="lb-join"><input id="codeIn" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button id="joinBtn" type="button" disabled>Join</button></div>
       <h3>Warm up</h3>
@@ -296,7 +297,7 @@ p{margin:0;line-height:1.4}
       <div class="wr-pad"><p class="wr-bubble" id="roomBrief"></p><canvas id="stageCv" width="960" height="542" aria-label="Players in this room"></canvas><div class="versus" id="versus"></div><span class="wr-more" id="stageNote"></span></div>
       <div id="hostBox" hidden>
         <div class="wr-go"><button class="cta quest" id="questRoomBtn" type="button">Start team quest</button><button class="cta" id="startBtn" type="button">Start match</button></div>
-        <div class="seg" id="missionSeg" aria-label="Mission" hidden><button type="button" data-q="1">Mission 01 · Islands 1–2</button><button type="button" data-q="2">Mission 02 · Islands 3–4</button></div>
+        <div class="mlist" id="missionSeg" aria-label="Mission" hidden><button type="button" data-q="1"><b>Mission 01</b><small>Islands 1–2 · levels 1–10 · 2 guardians</small></button><button type="button" data-q="2"><b>Mission 02</b><small>Islands 3–4 · levels 11–20 · 2 guardians</small></button></div>
         <div class="wr-rules">
           <div class="seg" id="modeSeg"><button type="button" data-m="0">Free-for-all</button><button type="button" data-m="1">Teams</button></div>
           <div class="seg" id="mapSeg" aria-label="Map"><button type="button" data-p="0">Hollow</button><button type="button" data-p="1">Graveyard</button><button type="button" data-p="2">Twin Bridges</button></div>
@@ -725,7 +726,7 @@ const HERO = {
   bracken: { name: 'Bracken', role: 'Apothecary', sec: { t: 'jars', name: '3 Jars', cd: 8 }, hp: 85, speed: 205, reload: 1.4, cd: .5, atk: 'a', lob: 62, range: 240, psp: 520, sup: 'A', srange: 330, need: 110, gw: .1, sg: { t: 'lob', R: 145 }, pips: [2, 3, 3],
     info: ['Lobs a potion flask over walls; it bursts where it lands for up to 19 on everyone close.', 'Witchbrew: lobs one huge jar that bursts over a wide area and leaves a bubbling acid pool for 4.5 seconds, burning enemies inside for 10 every half second.', 'Three Jars: lob three flasks at once in a spread, each bursting for up to 19 and gluing everyone caught in sticky goo for 1 second: they move at a third of their speed and attack half as fast. Ready every 8 seconds.'] },
   warden: { name: 'Halden', role: 'Warden', sec: { t: 'roar', name: 'Roar', cd: 9 }, hp: 170, speed: 190, reload: 1.4, cd: .55, atk: 'm', range: 110, psp: 9999, sup: 'G', srange: 150, need: 130, gw: .8, sg: { t: 'self', R: 150 }, pips: [5, 1, 4],
-    info: ['Mace Swing: a wide arc for 17; every third swing is a slam for 21 that staggers enemies for 0.3 seconds. Stalwart: his guard lasts 0.25 s longer, and a block in its first moment is perfect: no damage, the shot is hurled back and he gets an ammo back.', 'Sunburst: a golden ring bursts around him, healing him and every ally inside for 40, then glows for 4 seconds healing 5 a second.', 'Taunt Roar: monsters and bots near him must attack him for 2 seconds, enemies close by are slowed, and he takes 20% less damage meanwhile. Ready every 9 seconds.'] },
+    info: ['Mace Swing: a wide arc for 17; every third swing is a slam for 21 that staggers enemies for 0.3 seconds. Stalwart: his guard lasts 0.25 s longer, and a block in its first moment is perfect: no damage, the shot is hurled back and he gets an ammo back.', 'Sunburst: a golden ring bursts around him, healing him and every ally inside for 40, then glows for 4 seconds healing 5 a second.', 'Taunt Roar: monsters and bots near him must attack him for 5 seconds, enemies close by are slowed, and he takes 20% less damage meanwhile, glowing red. Ready every 9 seconds.'] },
   skel: { name: 'Skeleton', role: 'Pawn', hp: 55, speed: 175, reload: 1.2, cd: 1, atk: 'c', range: 95, psp: 9999, need: 1e9, pips: [0, 0, 0], info: ['', ''] },
   archer: { name: 'Bone Archer', role: 'Pawn', hp: 40, speed: 160, reload: .8, cd: .75, atk: 'r', range: 400, psp: 520, need: 1e9, pips: [0, 0, 0], info: ['', ''] },
   slime: { name: 'Slime', role: 'Pawn', hp: 30, speed: 150, reload: 9, cd: 9, atk: 'x', range: 1, psp: 9999, need: 1e9, pips: [0, 0, 0], info: ['', ''] },
@@ -981,8 +982,8 @@ function spawnShot(e, ev) {
   else if (k === 'G') { const Rr = 150; e.kick = .3;
     for (const o of ents.values()) { if (!o.mine || !o.alive || hostile(id, team, o) || Math.hypot(o.x - x, o.y - y) > Rr) continue; const mx = o.mhp || HERO[o.hero].hp, was = o.hp; o.hp = Math.min(mx, o.hp + 40); if (TX.length < 40) TX.push({ x: o.x, y: o.y - 74, v: '+' + Math.round(o.hp - was), life: .9 }); }
     FIRE.push({ owner: id, team, x, y, t: 0, dur: 4, R: Rr, sun: true }); FX.push({ x, y, t: 0, dur: .6, R: Rr }); glowAt(GL.gold, x, y - 10, Rr * 1.6, .6); glowAt(GL.white, x, y - 30, 70, .4); for (let i = 0; i < 14; i++) glowAt(GL.gold, x + rand(-Rr, Rr) * .7, y + rand(-Rr, Rr) * .7, 12, .8, -60); sfx('nova', x, y); }
-  else if (k === 'D') { const Rr = 200; e.kick = .5; if (e.mine) e.drT = NOW + 2;
-    for (const o of ents.values()) { if (!o.mine || !o.alive || !hostile(id, team, o) || Math.hypot(o.x - x, o.y - y) > Rr) continue; o.slow = Math.max(o.slow || 0, 1); if (!o.boss && (o.isBot || o.q)) { o.tauntBy = id; o.tauntT = NOW + 2; if (o.ai) o.ai.think = 0; } if (TX.length < 40) TX.push({ x: o.x, y: o.y - 80, v: '!', life: .8 }); }
+  else if (k === 'D') { const Rr = 200; e.kick = .5; e.drT = NOW + 5;
+    for (const o of ents.values()) { if (!o.mine || !o.alive || !hostile(id, team, o) || Math.hypot(o.x - x, o.y - y) > Rr) continue; o.slow = Math.max(o.slow || 0, 1); if (!o.boss && (o.isBot || o.q)) { o.tauntBy = id; o.tauntT = NOW + 5; if (o.ai) o.ai.think = 0; } if (TX.length < 40) TX.push({ x: o.x, y: o.y - 80, v: '!', life: .8 }); }
     NV.push({ owner: id, team, x, y, t: 0, dur: .35, R: Rr, hit: new Set(), roar: true }); glowAt(GL.ember, x, y - 30, 80, .4); shards(x, y - 20, ['#ffe2b0', '#e8be6e'], 10, 220); sfx('boom', x, y); }
   else if (k === 'E') { bullet(id, team, x, y, a, { sp: 760, dmg: num(ev[5], 20), r: 6, range: 420, kind: 1 }); glowAt(GL.gold, x, y, 40, .25); sfx('i', x, y); }
   else if (k === 'o') { for (let i = 0; i < 3; i++) later(i * .06, () => { bullet(id, team, x, y, a + rand(-.04, .04), { sp: 900, dmg: 9, r: 4, range: HERO.tatter.range, kind: 0 }); glowAt(GL.ember, x, y, 22, .1); sfx('v', x, y); const s = ents.get(id); if (s) s.kick = 1; }); }
@@ -1712,7 +1713,7 @@ function faceDir(e) {
 function drawEnt(e, me) {
   const fy = e.y + 18, bob = e.moving ? Math.abs(Math.sin(e.step)) * 2.4 : Math.sin(NOW * 2.4 + e.ph) * .8;
   const rel = e === me ? 0 : (me && !hostile(me.id, me.team, e)) ? 1 : 2, col = REL[rel], U = 1 / zoom, inB = bushAt(e.x, e.y);
-  const SC = e.sc || 1; if (e.grade) { const gc = e.grade === 1 ? '255,90,70' : '90,160,255', gr = ctx.createRadialGradient(e.x, fy, 2, e.x, fy, 34); gr.addColorStop(0, 'rgba(' + gc + ',' + (.5 + Math.sin(NOW * 5 + e.ph) * .15) + ')'); gr.addColorStop(1, 'rgba(' + gc + ',0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(e.x, fy, 34, 15, 0, 0, TAU); ctx.fill(); }
+  const SC = e.sc || 1, rage = e.rage = e.hero === 'warden' && !!e.drT && NOW < e.drT; if (e.grade || rage) { const gc = e.grade !== 2 ? '255,90,70' : '90,160,255', gr = ctx.createRadialGradient(e.x, fy, 2, e.x, fy, 34); gr.addColorStop(0, 'rgba(' + gc + ',' + (.5 + Math.sin(NOW * 5 + e.ph) * .15) + ')'); gr.addColorStop(1, 'rgba(' + gc + ',0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(e.x, fy, 34, 15, 0, 0, TAU); ctx.fill(); }
   ctx.fillStyle = 'rgba(0,0,0,.36)'; ctx.beginPath(); ctx.ellipse(e.x, fy, 19 * SC, 7 * SC, 0, 0, TAU); ctx.fill();
   if (e.slow > 0 && e.alive) { const gc = e.goo > 0 || !e.mine ? '143,227,106' : '157,200,255'; ctx.fillStyle = 'rgba(' + gc + ',.42)'; ctx.beginPath(); ctx.ellipse(e.x, fy, 27 * SC, 10 * SC, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(' + gc + ',.9)'; ctx.lineWidth = 2; ctx.stroke();
     for (let i = 0; i < 4; i++) { const ph = (NOW * 1.3 + i * .25 + e.ph) % 1, bx = e.x + Math.sin(i * 2.4 + e.ph) * 16 * SC, by = fy - ph * 26; ctx.globalAlpha = 1 - ph; ctx.fillStyle = 'rgb(' + gc + ')'; ctx.beginPath(); ctx.arc(bx, by, 3.2 * (1 - ph * .5), 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }
@@ -2204,7 +2205,7 @@ const SKL = {
   tundra: [['Ice Ball', 'an ice shot that can slow or freeze.'], ['Blizzard', 'lob an ice burst that hits and slows a wide area.'], ['Ice Castle', 'ice walls rise around you for 5 s, blocking enemies and their shots.']],
   tatter: [['Rapid Fire', 'quick three-shot bursts that never stop coming.'], ['Homing Knives', 'two knives that curve out and home in, slowing the target.'], ['Reel In', 'a hook that drags a fighter to you.']],
   bracken: [['Potion Flask', 'lob a flask over walls that bursts where it lands.'], ['Three Jars', 'three flasks that glue enemies in sticky goo for 1 s.'], ['Witchbrew', 'one huge jar that leaves an acid pool for 4.5 s.']],
-  warden: [['Mace Swing', 'a wide swing; every third hit staggers.'], ['Taunt Roar', 'nearby monsters must attack you; you take 20% less damage for 2 s.'], ['Sunburst', 'heal yourself and allies around you, then keep healing for 4 s.']]
+  warden: [['Mace Swing', 'a wide swing; every third hit staggers.'], ['Taunt Roar', 'nearby monsters must attack you and you take 20% less damage for 5 s; you glow red while it lasts.'], ['Sunburst', 'heal yourself and allies around you, then keep healing for 4 s.']]
 };
 function pickHero(key) { prof.hero = key; feature(key); for (const b of $('heroes').children) b.setAttribute('aria-pressed', String(b.dataset.h === key)); const box = $('heroInfo'); box.textContent = ''; (SKL[key] || []).forEach(([nm, d], i) => { const p = document.createElement('p'), b = document.createElement('b'), e = document.createElement('em'); b.textContent = ['Basic skill: ', 'Secondary skill: ', 'Super skill: '][i]; e.textContent = nm; p.append(b, e, ' – ' + d); box.append(p); }); lobbySig = ''; }
 const ROOMF = { yaw: .45, drag: null }, RLOG = [], RSEEN = new Map();
@@ -2448,7 +2449,7 @@ try {
       ready(key) { return !!M[key]; },
     draw(g, key, an, kick, flash) {
       const D = M[key]; if (!D) return false;
-      const e = an.e || an, dir = an.dir, gr = e.grade | 0;
+      const e = an.e || an, dir = an.dir, gr = (e.grade | 0) || (e.rage ? 1 : 0);
       let want = Math.PI / 2 - dir, cur = e.y3 === undefined ? want : e.y3, d = want - cur;
       d = Math.atan2(Math.sin(d), Math.cos(d)); cur += d * Math.min(1, .35 + (an.moving ? .1 : 0)); e.y3 = cur;
       const ph = an.moving ? (((an.step * .7) / (Math.PI * 2)) % 1 + 1) % 1 : .5;
