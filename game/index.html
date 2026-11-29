@@ -71,6 +71,8 @@ p{margin:0;line-height:1.4}
 .pips i{display:block;height:5px;background:var(--bone);width:calc(var(--n)*20%)}
 #heroInfo{font-size:14px;line-height:1.4;background:var(--panel);border:1px solid var(--line);padding:10px 12px}
 #heroInfo b{color:var(--ember)}
+#heroInfo p{margin:0 0 8px}#heroInfo p:last-child{margin:0}#heroInfo em{font-style:normal;font-weight:700;color:var(--bone)}
+#openList{max-height:22vh;overflow:auto}#openList .empty{font-size:12.5px;color:var(--dim);background:var(--panel);border:1px dashed var(--line);padding:9px 11px;line-height:1.4}#openCount{color:var(--ember)}
 .lb-info .note{font-size:12.5px;line-height:1.4;max-height:24vh;overflow:auto}
 .cta{font-family:var(--display);font-size:22px;letter-spacing:.05em;background:var(--ember);color:#1a120a;padding:14px 18px;text-transform:uppercase}
 .cta:active:not(:disabled){transform:translateY(1px)}
@@ -254,7 +256,6 @@ p{margin:0;line-height:1.4}
       <h3>Play</h3>
       <button class="mode m-quest" id="createBtn" type="button"><b>Create room</b><small>Team quest (solo is fine) or a match with bots</small></button>
       <div class="lb-join"><input id="codeIn" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button id="joinBtn" type="button" disabled>Join</button></div>
-      <div id="openWrap" hidden><h3>Open rooms</h3><div class="list" id="openList"></div></div>
       <h3>Warm up</h3>
       <button class="mode" id="practiceBtn" type="button"><b>Practice</b><small>On this device only, no code</small></button>
     </aside>
@@ -263,6 +264,7 @@ p{margin:0;line-height:1.4}
       <div class="lb-feat"><span id="featRole"></span><strong id="featName"></strong><div class="pips" id="featPips"></div></div>
     </section>
     <aside class="lb-info">
+      <div id="openWrap"><h3>Rooms waiting <span id="openCount"></span></h3><div class="list" id="openList"></div></div>
       <h3>Skills</h3>
       <div id="infoSlot"><div id="heroInfo"></div></div>
       <div hidden><div class="seg" id="ctlSeg" aria-label="Controls"><button type="button" data-c="0">Modern</button><button type="button" data-c="1">Classic keys</button></div>
@@ -2024,11 +2026,12 @@ function netLine() {
   $('netLine').textContent = homeMsg || (!Net.ready ? 'Connecting to rooms…' : ok ? 'Rooms are live. Friends need this page open to join, so share the page with them first.' : 'Online rooms are not available in this view: Create room opens a room on this device only. Open the page from Claude while signed in to play with others.');
 }
 function roomsTick() {
-  const wrap = $('openWrap'); if (!Net.ns || app.screen !== 'home') { wrap.hidden = true; return; }
-  const seen = new Map(); for (const p of Net.ns.peers()) { const pr = p.presence; if (!pr || typeof pr.rm !== 'string' || !/^[a-z0-9]{4}$/.test(pr.rm) || (p.isMe && p.sameTab)) continue; seen.set(pr.rm, { hn: clean(pr.hn || '') || 'Someone', pc: clamp(pr.pc | 0, 1, 99), ph: pr.ph | 0 }); }
+  if (app.screen !== 'home') return; const box = $('openList');
+  if (!Net.ns) { if (roomsTick.sig !== 'off') { roomsTick.sig = 'off'; box.innerHTML = '<div class="empty">Room list shows here when the page is opened from Claude while signed in.</div>'; $('openCount').textContent = ''; } return; }
+  const seen = new Map(); for (const p of Net.ns.peers()) { const pr = p.presence; if (!pr || typeof pr.rm !== 'string' || !/^[a-z0-9]{4}$/.test(pr.rm) || (p.isMe && p.sameTab)) continue; if ((pr.ph | 0) !== 0) continue; seen.set(pr.rm, { hn: clean(pr.hn || '') || 'Someone', pc: clamp(pr.pc | 0, 1, 99), ph: pr.ph | 0 }); }
   const sig = JSON.stringify([...seen]); if (sig === roomsTick.sig) return; roomsTick.sig = sig;
-  wrap.hidden = seen.size === 0; const box = $('openList'); box.textContent = '';
-  for (const [code, r] of seen) { const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; const n = document.createElement('span'); n.textContent = r.hn + "'s room"; const c = document.createElement('b'); c.textContent = code.toUpperCase(); const s = document.createElement('small'); s.textContent = r.pc + (r.pc === 1 ? ' player' : ' players') + (r.ph === 1 ? ' · match running' : ' · in the room'); b.append(n, c, s); b.addEventListener('click', () => enterRoom(code)); box.append(b); }
+  box.textContent = ''; $('openCount').textContent = seen.size ? '· ' + seen.size : ''; if (!seen.size) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'No rooms waiting right now. Create one and share the code.'; box.append(d); }
+  for (const [code, r] of seen) { const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; const n = document.createElement('span'); n.textContent = r.hn + "'s room"; const c = document.createElement('b'); c.textContent = code.toUpperCase(); const s = document.createElement('small'); s.textContent = r.pc + (r.pc === 1 ? ' player' : ' players') + ' · waiting · tap to join'; b.append(n, c, s); b.addEventListener('click', () => enterRoom(code)); box.append(b); }
 }
 let uiT = 0, pubT = 0, advT = 0;
 function uiTick(dt) {
@@ -2177,7 +2180,17 @@ function buildGear() { const box = $('gearList'); box.textContent = '';
 const FEAT = { c: null, key: 'vesper', yaw: .45, drag: null };
 function feature(key) { const h = HERO[key]; if (!FEAT.c) { FEAT.c = $('featCv'); PORTS.push(FEAT); } FEAT.key = key; FEAT.yaw = .45; portrait(FEAT.c, key, { o: FEAT, t: NOW, spin: FEAT.yaw }); $('featName').textContent = h.name; $('featRole').textContent = h.role; const pp = $('featPips'); pp.textContent = '';
   ['HP', 'Reach', 'Hit'].forEach((l, i) => { const a = document.createElement('span'); a.textContent = l; const u = document.createElement('u'), f = document.createElement('i'); f.style.setProperty('--n', h.pips[i]); u.append(f); pp.append(a, u); }); }
-function pickHero(key) { prof.hero = key; feature(key); for (const b of $('heroes').children) b.setAttribute('aria-pressed', String(b.dataset.h === key)); const h = HERO[key], box = $('heroInfo'); box.textContent = ''; const a = document.createElement('b'); a.textContent = 'Attack. '; const s = document.createElement('b'); s.textContent = ' Super. '; box.append(a, h.info[0], s, h.info[1]); if (h.info[2]) { const c = document.createElement('b'); c.textContent = ' Secondary. '; box.append(c, h.info[2]); } lobbySig = ''; }
+const SKL = {
+  vesper: [['Burst Fire', 'fires four quick rounds in a tight line.'], ['Stun Grenade', 'lob a flashbang that stuns everyone caught for 1.3 s.'], ['Soul Grenade', 'lob a big blast over walls.']],
+  ilwen: [['Moon Bolt', 'one heavy bolt that passes through fighters.'], ['Triple Bolt', 'three piercing moon bolts in a fan.'], ['Moonfall', 'a ring that throws back and slows everyone close.']],
+  bram: [['Grave Spread', 'five pellets, strongest point-blank.'], ['Molotov', 'lob a bottle that leaves a fire patch for 4 s.'], ['Last Rites', 'a wide blast that throws fighters back.']],
+  wren: [['Dagger Slash', 'a wide swing, the hardest single hit up close.'], ['Dash', 'burst toward your aim, slipping through shots.'], ['Fan of Knives', 'five piercing blades in a fan.']],
+  tundra: [['Ice Ball', 'an ice shot that can slow or freeze.'], ['Blizzard', 'lob an ice burst that hits and slows a wide area.'], ['Ice Castle', 'ice walls rise around you for 5 s, blocking enemies and their shots.']],
+  tatter: [['Rapid Fire', 'quick three-shot bursts that never stop coming.'], ['Homing Knives', 'two knives that curve out and home in, slowing the target.'], ['Reel In', 'a hook that drags a fighter to you.']],
+  bracken: [['Potion Flask', 'lob a flask over walls that bursts where it lands.'], ['Three Jars', 'three flasks that glue enemies in sticky goo for 1 s.'], ['Witchbrew', 'one huge jar that leaves an acid pool for 4.5 s.']],
+  warden: [['Mace Swing', 'a wide swing; every third hit staggers.'], ['Taunt Roar', 'nearby monsters must attack you; you take 20% less damage for 2 s.'], ['Sunburst', 'heal yourself and allies around you, then keep healing for 4 s.']]
+};
+function pickHero(key) { prof.hero = key; feature(key); for (const b of $('heroes').children) b.setAttribute('aria-pressed', String(b.dataset.h === key)); const box = $('heroInfo'); box.textContent = ''; (SKL[key] || []).forEach(([nm, d], i) => { const p = document.createElement('p'), b = document.createElement('b'), e = document.createElement('em'); b.textContent = ['Basic skill: ', 'Secondary skill: ', 'Super skill: '][i]; e.textContent = nm; p.append(b, e, ' – ' + d); box.append(p); }); lobbySig = ''; }
 const ROOMF = { yaw: .45, drag: null }, RLOG = [], RSEEN = new Map();
 function spinDrag(c, st) { let px = 0;
   c.addEventListener('pointerdown', e => { st.drag = e.pointerId; px = e.clientX; try { c.setPointerCapture(e.pointerId); } catch (_) {} });
