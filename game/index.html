@@ -302,7 +302,7 @@ p{margin:0;line-height:1.4}
       <div class="wr-pad"><p class="wr-bubble" id="roomBrief"></p><canvas id="stageCv" width="960" height="542" aria-label="Players in this room"></canvas><div class="versus" id="versus"></div><span class="wr-more" id="stageNote"></span></div>
       <div id="hostBox" hidden>
         <div class="wr-go"><button class="cta quest" id="questRoomBtn" type="button">Start team quest</button><button class="cta" id="startBtn" type="button">Start match</button></div>
-        <div class="mlist" id="missionSeg" aria-label="Mission" hidden><button type="button" data-q="1"><b>Mission 01</b><small>Islands 1–2 · levels 1–10 · 2 guardians</small></button><button type="button" data-q="2"><b>Mission 02</b><small>Islands 3–4 · levels 11–20 · 2 guardians</small></button><button type="button" class="soon" disabled aria-disabled="true"><b>Mission 03</b><small>Islands 5–6 · coming soon</small></button><button type="button" class="soon" disabled aria-disabled="true"><b>Mission 04</b><small>Islands 7–8 · coming soon</small></button></div>
+        <div class="mlist" id="missionSeg" aria-label="Mission" hidden><button type="button" data-q="1"><b>Mission 01</b><small>The Sunken Hollows · islands 1–2 · 2 guardians</small></button><button type="button" data-q="2"><b>Mission 02</b><small>Into the Dark Void · islands 3–4 · 2 guardians</small></button><button type="button" class="soon" disabled aria-disabled="true"><b>Mission 03</b><small>The Ashen Spires · coming soon</small></button><button type="button" class="soon" disabled aria-disabled="true"><b>Mission 04</b><small>The Last Lantern · coming soon</small></button></div>
         <div class="wr-rules">
           <div class="seg" id="modeSeg"><button type="button" data-m="0">Free-for-all</button><button type="button" data-m="1">Teams</button></div>
           <div class="seg" id="mapSeg" aria-label="Map"><button type="button" data-p="0">Hollow</button><button type="button" data-p="1">Graveyard</button><button type="button" data-p="2">Twin Bridges</button></div>
@@ -1209,6 +1209,8 @@ function fxStep(dt) {
 
 /* ================= quest: twenty rooms in one connected world ================= */
 const QN = 20, RW = 17, RH = 13;
+const QTITLE = ['The Sunken Hollows', 'Into the Dark Void'], ISLE = ['Mossgate Isle', 'Bonewater Isle', 'The Shattered Steps', 'Heart of the Void'];
+const qTitle = () => QTITLE[cfg.qm === 2 ? 1 : 0];
 const qS = () => cfg.qm === 2 ? 10 : 0, qE = () => cfg.qm === 2 ? 20 : 10, qName = () => 'Mission 0' + (cfg.qm === 2 ? 2 : 1);
 const QW = { rooms: [], gates: [], roomOf: null, traps: [], cry: [], br: null, heal: [], hubs: [], start: null };
 const HEAL = { R: 66, rate: .1, calm: 1.5 };
@@ -1332,13 +1334,13 @@ function drawHeal(x0, y0, x1, y1) {
     ctx.rotate(-NOW * .8); for (let i = 0; i < 8; i++) { const a = i * TAU / 8; ctx.fillStyle = 'rgba(200,255,215,' + pu + ')'; ctx.beginPath(); ctx.arc(Math.cos(a) * (R - 4.5), Math.sin(a) * (R - 4.5), 2.6, 0, TAU); ctx.fill(); }
     ctx.restore(); if (imgOk('herb')) { const im = IMG.herb, h = 40, w = im.width * h / im.height; ctx.drawImage(im, q.x - w / 2, q.y - h + 8, w, h); } else { ctx.save(); ctx.translate(q.x, q.y); ctx.scale(1, .8); ctx.fillStyle = 'rgba(215,255,225,' + (pu + .15) + ')'; ctx.fillRect(-4, -15, 8, 30); ctx.fillRect(-15, -4, 30, 8); ctx.restore(); } }
 }
-function clearedBanner(i) { const k = i % 5; banner('Level ' + (i + 1) + ' cleared', k === 3 ? 'The seal is broken · go back to the island' : k === 4 ? 'A portal has opened on the island' : 'The next gate is open'); }
+function clearedBanner(i) { const k = i % 5; banner('Level ' + (i + 1) + ' cleared', k === 3 ? 'The seal shatters · the guardian stirs at the island heart' : k === 4 ? 'Guardian felled · a portal tears open across the void' : 'The next gate grinds open'); }
 function hubOf(i) { return QW.hubs[Math.min(3, Math.floor(i / 5))]; }
 function portalStep() { // a cleared hub carries you on to the next cluster
   const me = myEnt(); if (!me || !me.alive) return;
   for (const hb of QW.hubs) { if (hb.c >= qE() / 5 - 1 || QS.cl < hb.c * 5 + 5) continue; if (!hb.t0) hb.t0 = NOW; if (NOW - hb.t0 < 1.6 || Math.hypot(me.x - hb.x, (me.y - hb.y) * 1.2) > 34) continue;
     const N = QW.hubs[hb.c + 1]; shards(me.x, me.y - 20, ['#b48cff', '#e8dcff', '#fff'], 16, 240); me.x = me.tx = N.x - 3 * T; me.y = me.ty = N.y; me.kx = me.ky = 0; me.inv = Math.max(me.inv, 1); cam.x = me.x; cam.y = me.y;
-    shards(me.x, me.y - 20, ['#b48cff', '#e8dcff', '#fff'], 16, 240); glowAt(GL.soul, me.x, me.y - 20, 150, .6); sfx('go'); banner(qName() + ' · Island ' + (hb.c + 2 - qS() / 5) + ' of 2', 'Four rooms, then the guardian wakes'); break; }
+    shards(me.x, me.y - 20, ['#b48cff', '#e8dcff', '#fff'], 16, 240); glowAt(GL.soul, me.x, me.y - 20, 150, .6); sfx('go'); banner(ISLE[hb.c + 1], qTitle() + ' · island 2 of 2 · four rooms, then the guardian wakes'); break; }
 }
 function drawHubs(x0, y0, x1, y1) {
   for (const hb of QW.hubs) { if (hb.x < x0 - 120 || hb.x > x1 + 120 || hb.y < y0 - 120 || hb.y > y1 + 120) continue; const base = hb.c * 5, lit = clamp(QS.cl - base, 0, 4) , done = QS.cl >= base + 5, woke = QS.act === base + 4 && !done;
@@ -1569,7 +1571,7 @@ function bossShot(e, k, x, y, a, ev) {
 function applyQS(q) {
   const act = clamp(q[0] | 0, -1, QN - 1), cl = clamp(q[1] | 0, 0, QN), t = num(q[2], 0) / 10, quiet = !QS.synced; QS.synced = true; QS.hpx = clamp(num(q[3], 10) / 10, 1, 4);
   if (Math.abs(t - QS.t) > .3) QS.t = t;
-  while (QS.cl < cl) { const i = QS.cl++; QW.rooms[i].state = 2; if (i < qE() - 1) { openGate(i, quiet); if (!quiet && i >= qS()) clearedBanner(i); } else if (!quiet) banner(qName() + ' complete', ''); }
+  while (QS.cl < cl) { const i = QS.cl++; QW.rooms[i].state = 2; if (i < qE() - 1) { openGate(i, quiet); if (!quiet && i >= qS()) clearedBanner(i); } else if (!quiet) banner(qTitle() + ' conquered', qName() + ' complete'); }
   if (act > QS.act) { QS.act = act; QS.check = act; QS.cg = false; for (let i = QS.cl; i <= act; i++) QW.rooms[i].state = 1; const n = act + 1; if (!quiet) { if (n % 5 === 0) { banner('Level ' + n + ' · ' + BOSS[n / 5 - 1].name, 'Boss fight'); sfx('go'); } else if (n > 1) banner('Level ' + n, ''); } }
   if (q[4] && !QS.cg) { QS.cg = true; const cr = QW.cry[QS.act]; if (cr && !quiet && QS.act >= QS.cl) crystalFx(cr); }
 }
@@ -1582,7 +1584,7 @@ function beginQuest() {
   prof.team = 0; let me = myEnt(); if (!me) { me = newEnt(Net.id, true); ents.set(Net.id, me); }
   me.name = prof.name; me.hero = prof.hero; me.team = 0; me.kb = {}; me.sup = 0; me.sh = []; me.first = true; me.lives = QLIVES; me.out = false; respawn(me);
   cam.x = me.x; cam.y = me.y; $('feed').textContent = ''; app.screen = 'play'; app.menu = false; show(null); hudOn(true); sfx('go');
-  $('goal').textContent = roster.length ? 'Team quest' : 'Quest'; banner(qName() + ' · Island 1 of 2', roster.length ? 'Clear the four rooms together, then face the guardian here' : 'Clear the four rooms, then face the guardian here');
+  $('goal').textContent = roster.length ? 'Team quest' : 'Quest'; banner(qTitle(), qName() + ' · ' + ISLE[qS() / 5] + ' · clear four rooms' + (roster.length ? ' together' : '') + ', then face the guardian');
 }
 let qPrevMode = 0;
 function startRoomQuest() { if (!iAmHost) return; wakeAudio(); if (!cfg.quest) qPrevMode = cfg.mode; setCfg({ ph: 1, mid: (Math.random() * 1e9) | 0 || 1, mode: 1, quest: 1, qseed: (Math.random() * 1e9) | 0 || 1 }); }
@@ -1627,13 +1629,13 @@ function questFlow(dt) {
     if (cr && !QS.cg) for (const o of ents.values()) if (!o.q && !o.isBot && o.alive && Math.hypot(o.x - cr.x, o.y - cr.y) < 36) { QS.cg = true; crystalFx(cr); break; }
     if (!alive && (QS.cg || !cr)) { const i = QS.act; QS.cl = i + 1; QW.rooms[i].state = 2;
       if (i < qE() - 1) { openGate(i); clearedBanner(i); }
-      else { QS.done = true; banner(qName() + ' complete', ''); later(1.6, () => { if (iAmHost && cfg.quest && cfg.ph === 1) setCfg({ ph: 2 }); }); } }
+      else { QS.done = true; banner(qTitle() + ' conquered', qName() + ' complete'); later(1.6, () => { if (iAmHost && cfg.quest && cfg.ph === 1) setCfg({ ph: 2 }); }); } }
   }
 }
 function questWin() {
   app.screen = 'end'; app.menu = false; hudOn(false);
   const rows = tally().rows.filter(r => !r.bot), falls = rows.reduce((a, r) => a + r.d, 0), team = rows.length > 1;
-  const lost = questOut(); $('endTitle').textContent = qName() + (lost ? ' failed' : ' complete');
+  const lost = questOut(); $('endTitle').textContent = lost ? 'Lost in ' + qTitle().replace(/^Into /, '') : qTitle() + ' conquered';
   if (lost) $('endLine').textContent = 'Out of lives on level ' + (QS.check + 1 - qS()) + ' of 10 after ' + fmt(QS.t) + '.'; else $('endLine').textContent = 'All 10 levels and both guardians cleared in ' + fmt(QS.t) + (team ? ' by a team of ' + rows.length : ' as ' + HERO[prof.hero].name) + ', with ' + falls + (falls === 1 ? ' fall.' : ' falls.');
   const box = $('endList'); box.textContent = ''; if (team) for (const r of rows) box.append(rowEl(r.name, r.d + (r.d === 1 ? ' fall' : ' falls'), 't0' + (r.id === Net.id ? ' me' : '')));
   $('againBtn').textContent = 'Quest again'; $('againBtn').hidden = !iAmHost; $('backBtn').hidden = !iAmHost || Net.code === null; $('endNote').textContent = iAmHost ? '' : 'Waiting for the host to choose what happens next.';
@@ -2067,7 +2069,7 @@ function lobbyTick() {
   $('lobbyKind').textContent = local ? 'Practice room' : 'Room code'; $('lobbyCode').textContent = local ? 'SOLO' : Net.code.toUpperCase(); $('copyBtn').hidden = local;
   buildVersus(list); ROOMF.list = list; $('stageNote').textContent = (list.length > 4 ? '+' + (list.length - 4) + ' more players' + (cfg.bots ? ' · ' : '') : '') + (cfg.bots ? '+' + cfg.bots + (cfg.bots === 1 ? ' bot' : ' bots') : '');
   { const h = HERO[prof.hero]; $('roomName').textContent = h.name; $('roomRole').textContent = h.role; pipsInto($('roomPips'), h); if (!(window.V3D && V3D.show)) portrait($('roomCv'), prof.hero);
-    const qr = cfg.rk === 1; $('roomBrief').textContent = qr ? qName() + ': ' + (cfg.qm === 2 ? 'islands 3 and 4, levels 11 to 20' : 'islands 1 and 2, levels 1 to 10') + '. Clear the four rooms on each island, then beat its guardian. Every player has 8 lives.' : (local ? 'Practice room: brawl against bots on ' : 'PvP: brawl on ') + MAPS[cfg.map | 0].name + (cfg.mode ? ' in teams.' : ', free-for-all.') + ' First to ' + cfg.goal + ' knockouts wins.';
+    const qr = cfg.rk === 1; $('roomBrief').textContent = qr ? qName() + ': ' + qTitle() + '. ' + (cfg.qm === 2 ? 'Cross the Shattered Steps to the Heart of the Void, where the hollow lights go out.' : 'Wake the drowned halls of Mossgate and Bonewater, where the dead still keep watch.') + ' Clear four rooms per island, then its guardian. 8 lives each.' : (local ? 'Practice room: brawl against bots on ' : 'PvP: brawl on ') + MAPS[cfg.map | 0].name + (cfg.mode ? ' in teams.' : ', free-for-all.') + ' First to ' + cfg.goal + ' knockouts wins.';
     if (RSEEN.code !== Net.code) { RSEEN.clear(); RSEEN.code = Net.code; RLOG.length = 0; roomLog(local ? 'Practice room opened.' : 'Room ' + Net.code.toUpperCase() + ' opened. Share the code so friends can join.', true); roomLog('Tap Space to guard for half a second; double-tap a direction to dash.'); roomLog('In the quest, HP only comes back in green healing circles and from red slimes.'); }
     const now = new Map(roster.map(p => [p.id, p.name])); for (const [id, n] of now) if (!RSEEN.has(id)) roomLog(n + ' has joined.', true); for (const [id, n] of RSEEN) if (id !== 'code' && !now.has(id)) { roomLog(n + ' has left.', true); RSEEN.delete(id); } for (const [id, n] of now) RSEEN.set(id, n); }
   const qr2 = cfg.rk === 1; $('questRoomBtn').hidden = cfg.rk === 2; $('missionSeg').hidden = !qr2; for (const b of $('missionSeg').children) if (!b.disabled) b.setAttribute('aria-pressed', String(+b.dataset.q === (cfg.qm === 2 ? 2 : 1))); $('questRoomBtn').textContent = 'Start ' + qName(); $('startBtn').hidden = qr2; document.querySelector('.wr-rules').hidden = qr2; $('mapNote').hidden = qr2;
