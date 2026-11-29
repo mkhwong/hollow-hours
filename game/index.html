@@ -250,12 +250,11 @@ p{margin:0;line-height:1.4}
     </header>
     <aside class="lb-modes">
       <h3>Play</h3>
-      <button class="mode m-quest" id="questBtn" type="button"><b>Quest</b><small>20 levels · 4 islands · solo</small></button>
-      <button class="mode" id="practiceBtn" type="button"><b>Practice</b><small>Arena brawl against bots</small></button>
-      <h3>With friends</h3>
-      <button class="mode m-room" id="createBtn" type="button" disabled><b>Create room</b><small>Share a 4-letter code</small></button>
+      <button class="mode m-quest" id="createBtn" type="button"><b>Create room</b><small>Team quest (solo is fine) or a match with bots</small></button>
       <div class="lb-join"><input id="codeIn" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button id="joinBtn" type="button" disabled>Join</button></div>
       <div id="openWrap" hidden><h3>Open rooms</h3><div class="list" id="openList"></div></div>
+      <h3>Warm up</h3>
+      <button class="mode" id="practiceBtn" type="button"><b>Practice</b><small>On this device only, no code</small></button>
     </aside>
     <section class="lb-stage" aria-live="polite">
       <canvas id="featCv" width="560" height="560" data-hq="1" aria-label="Drag to turn your fighter"></canvas><span class="spin-hint">Drag to turn</span>
@@ -1995,8 +1994,8 @@ function showEnd() {
 }
 let homeMsg = '';
 function netLine() {
-  const ok = !!Net.ns; $('createBtn').disabled = $('joinBtn').disabled = !ok;
-  $('netLine').textContent = homeMsg || (!Net.ready ? 'Connecting to rooms…' : ok ? 'Rooms are live. Friends need this page open to join, so share the page with them first.' : 'Online rooms are not available in this view, so only practice works here. Open the page from Claude while signed in to play with others.');
+  const ok = !!Net.ns; $('joinBtn').disabled = !ok;
+  $('netLine').textContent = homeMsg || (!Net.ready ? 'Connecting to rooms…' : ok ? 'Rooms are live. Friends need this page open to join, so share the page with them first.' : 'Online rooms are not available in this view: Create room opens a room on this device only. Open the page from Claude while signed in to play with others.');
 }
 function roomsTick() {
   const wrap = $('openWrap'); if (!Net.ns || app.screen !== 'home') { wrap.hidden = true; return; }
@@ -2195,11 +2194,11 @@ function build() {
   pickHero(prof.hero);
 }
 const CODE = 'abcdefghjkmnpqrstuvwxyz23456789';
-$('createBtn').addEventListener('click', () => { homeMsg = ''; let c = ''; for (let i = 0; i < 4; i++) c += CODE[Math.floor(Math.random() * CODE.length)]; enterRoom(c); });
+$('createBtn').addEventListener('click', () => { homeMsg = ''; if (!Net.ns) { enterRoom(null); return; } let c = ''; for (let i = 0; i < 4; i++) c += CODE[Math.floor(Math.random() * CODE.length)]; enterRoom(c); });
 $('joinBtn').addEventListener('click', () => { const c = $('codeIn').value.trim().toLowerCase(); if (!/^[a-z0-9]{4}$/.test(c)) { homeMsg = 'Room codes are four letters or digits.'; netLine(); return; } homeMsg = ''; enterRoom(c); });
 $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
 $('practiceBtn').addEventListener('click', () => { homeMsg = ''; enterRoom(null); });
-$('questBtn').addEventListener('click', () => { homeMsg = ''; startQuest(); });
+
 $('leaveBtn').addEventListener('click', () => goHome()); $('endLeaveBtn').addEventListener('click', () => goHome()); $('quitBtn').addEventListener('click', () => goHome());
 $('copyBtn').addEventListener('click', () => { const b = $('copyBtn'), code = (Net.code || '').toUpperCase(); const done = t => { b.textContent = t; setTimeout(() => b.textContent = 'Copy code', 1600); }; try { navigator.clipboard.writeText(code).then(() => done('Copied'), () => done('Code: ' + code)); } catch (e) { done('Code: ' + code); } });
 for (const b of $('teamSeg').children) b.addEventListener('click', () => { prof.team = +b.dataset.t; lobbySig = ''; });
