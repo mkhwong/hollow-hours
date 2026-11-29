@@ -71,6 +71,7 @@ p{margin:0;line-height:1.4}
 .pips i{display:block;height:5px;background:var(--bone);width:calc(var(--n)*20%)}
 #heroInfo{font-size:14px;line-height:1.4;background:var(--panel);border:1px solid var(--line);padding:10px 12px}
 #heroInfo b{color:var(--ember)}
+.lb-info .note{font-size:12.5px;line-height:1.4;max-height:24vh;overflow:auto}
 .cta{font-family:var(--display);font-size:22px;letter-spacing:.05em;background:var(--ember);color:#1a120a;padding:14px 18px;text-transform:uppercase}
 .cta:active:not(:disabled){transform:translateY(1px)}
 .ghost{font-weight:700;font-size:15px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line);padding:12px 14px;background:var(--panel)}
@@ -106,6 +107,61 @@ p{margin:0;line-height:1.4}
 .sheet{margin:auto;width:100%;max-width:560px;padding:18px 16px 22px;display:flex;flex-direction:column;gap:12px;background:var(--ash);border:1px solid var(--line)}
 .quest{background:var(--moon)}
 @media (max-width:340px){.heroes{grid-template-columns:1fr 1fr}}
+/* ---- home lobby ---- */
+#home{background:radial-gradient(120% 90% at 50% 40%,rgba(30,26,40,.55),rgba(10,9,14,.96) 70%)}
+.lb{margin:auto;width:100%;max-width:1240px;height:100%;min-height:560px;padding:14px 18px 16px;display:grid;gap:14px 18px;
+  grid-template-columns:minmax(230px,280px) 1fr minmax(240px,300px);grid-template-rows:auto 1fr auto;
+  grid-template-areas:"top top top" "modes stage info" "roster roster roster"}
+.lb h3{margin:0 0 6px}
+.lb-top{grid-area:top;display:flex;align-items:center;gap:16px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.lb-brand{display:flex;align-items:baseline;gap:10px}
+.lb-logo{font-family:var(--display);font-size:34px;letter-spacing:.03em;line-height:1}
+.lb-logo em{font-style:normal;color:var(--ember)}
+.lb-tag{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#1a120a;background:var(--gold);padding:2px 7px}
+.lb-player{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);padding:4px 4px 4px 12px}
+.lb-player span{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.lb-player input{width:150px;background:transparent;border:0;padding:6px 8px;font-size:16px;font-weight:700}
+.lb-net{font-size:12px;color:var(--dim);max-width:30ch;line-height:1.3}
+.lb-modes,.lb-info{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;overflow:auto}
+.lb-modes{grid-area:modes}.lb-info{grid-area:info}
+.mode{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:13px 16px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--dim);transition:transform .12s,border-color .12s,background .12s}
+.mode b{font-family:var(--display);font-weight:400;font-size:24px;letter-spacing:.04em;line-height:1}
+.mode small{font-size:12px;font-weight:600;color:var(--dim);letter-spacing:.04em}
+.mode:hover:not(:disabled){transform:translateX(3px);background:rgba(30,28,40,.95)}
+.m-quest{border-left-color:var(--moon);background:linear-gradient(90deg,rgba(157,184,255,.2),var(--panel) 70%)}
+.m-quest b{color:var(--moon)}
+#practiceBtn{border-left-color:var(--ember)}
+.m-room{border-left-color:var(--gold)}
+.lb-join{display:flex;gap:6px}
+.lb-join input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);padding:9px 10px;border-radius:0}
+.lb-join button{padding:0 16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line);background:var(--panel)}
+.lb-stage{grid-area:stage;position:relative;display:flex;align-items:flex-end;justify-content:center;min-height:0;overflow:hidden;border:1px solid var(--line);background:radial-gradient(60% 50% at 50% 78%,rgba(255,123,57,.16),transparent 70%),rgba(16,15,23,.55)}
+#featCv{position:absolute;inset:0;margin:auto;height:100%;max-height:520px;width:auto;aspect-ratio:1;max-width:100%}
+.lb-feat{position:relative;width:100%;display:grid;grid-template-columns:1fr minmax(150px,220px);align-items:end;gap:4px 16px;padding:14px 16px;background:linear-gradient(0deg,rgba(10,9,14,.92),transparent)}
+#featRole{grid-column:1;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+#featName{grid-column:1;font-family:var(--display);font-weight:400;font-size:clamp(34px,5vw,56px);line-height:.95;letter-spacing:.03em}
+#featPips{grid-column:2;grid-row:1/3;align-self:end}
+.lb-info #heroInfo{font-size:13px;line-height:1.45;max-height:46vh;overflow:auto}
+.lb-roster{grid-area:roster;min-width:0}
+.lb-roster .heroes{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.lb-roster .hero{flex:0 0 auto;width:112px;padding:5px;gap:3px;transition:transform .12s}
+.lb-roster .hero:hover{transform:translateY(-3px)}
+.lb-roster .hero strong{font-size:16px}
+.lb-roster .hero span,.lb-roster .hero .pips{display:none}
+@media (max-width:900px),(max-height:520px){
+  .lb{height:auto;min-height:0;grid-template-rows:auto;grid-template-columns:minmax(200px,240px) 1fr;grid-template-areas:"top top" "modes stage" "roster roster" "info info";padding:10px 12px;gap:10px 12px}
+  .lb-modes,.lb-info{overflow:visible}.lb-info .note{max-height:none}
+  .lb-stage{min-height:240px}
+  .lb-logo{font-size:26px}.lb-net{display:none}
+  .mode{padding:9px 12px}.mode b{font-size:19px}
+  .lb-roster .hero{width:92px}
+}
+@media (max-width:600px){
+  .lb{grid-template-columns:1fr;grid-template-areas:"top" "stage" "roster" "modes" "info"}
+  .lb-top{flex-wrap:wrap}.lb-player{margin-left:0;flex:1 1 100%}.lb-player input{width:100%}
+  .lb-stage{min-height:300px}
+  .lb-feat{grid-template-columns:1fr}#featPips{grid-column:1;grid-row:auto}
+}
 </style>
 </head>
 <body>
@@ -120,20 +176,33 @@ p{margin:0;line-height:1.4}
 <div id="respawn" hidden>Down<small id="respawnT">Back in 3</small></div>
 
 <section class="screen" id="home">
-  <div class="col">
-    <h1>Hollow <em>Hours</em></h1>
-    <p class="lede">A night-time arena brawl with seven fighters. Open a room and pass the code around to brawl or to take the 20-level quest as a team, or run the quest alone.</p>
-    <div class="field"><input id="nameIn" type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Your name" aria-label="Your name"></div>
-    <div class="heroes" id="heroes"></div>
-    <div id="heroInfo"></div>
-    <button class="cta" id="createBtn" type="button" disabled>Create room</button>
-    <div class="field"><input id="codeIn" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button class="ghost" id="joinBtn" type="button" disabled>Join room</button></div>
-    <p class="note" id="netLine">Connecting to rooms…</p>
-    <div id="openWrap" hidden><h3>Open rooms</h3><div class="list" id="openList"></div></div>
-    <button class="cta quest" id="questBtn" type="button">Quest · 20 levels</button>
-    <button class="ghost" id="practiceBtn" type="button">Practice against bots</button>
-    <div class="seg" id="ctlSeg" aria-label="Controls"><button type="button" data-c="0">Modern controls</button><button type="button" data-c="1">Classic keys</button></div>
-    <p class="note" id="ctlHelp"></p>
+  <div class="lb">
+    <header class="lb-top">
+      <div class="lb-brand"><span class="lb-logo">Hollow <em>Hours</em></span><span class="lb-tag">Beta</span></div>
+      <label class="lb-player"><span>Player</span><input id="nameIn" type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Your name" aria-label="Your name"></label>
+      <p class="lb-net" id="netLine">Connecting to rooms…</p>
+    </header>
+    <aside class="lb-modes">
+      <h3>Play</h3>
+      <button class="mode m-quest" id="questBtn" type="button"><b>Quest</b><small>20 levels · 4 islands · solo</small></button>
+      <button class="mode" id="practiceBtn" type="button"><b>Practice</b><small>Arena brawl against bots</small></button>
+      <h3>With friends</h3>
+      <button class="mode m-room" id="createBtn" type="button" disabled><b>Create room</b><small>Share a 4-letter code</small></button>
+      <div class="lb-join"><input id="codeIn" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button id="joinBtn" type="button" disabled>Join</button></div>
+      <div id="openWrap" hidden><h3>Open rooms</h3><div class="list" id="openList"></div></div>
+    </aside>
+    <section class="lb-stage" aria-live="polite">
+      <canvas id="featCv" width="520" height="520" aria-hidden="true"></canvas>
+      <div class="lb-feat"><span id="featRole"></span><strong id="featName"></strong><div class="pips" id="featPips"></div></div>
+    </section>
+    <aside class="lb-info">
+      <h3>Skills</h3>
+      <div id="infoSlot"><div id="heroInfo"></div></div>
+      <h3>Controls</h3>
+      <div class="seg" id="ctlSeg" aria-label="Controls"><button type="button" data-c="0">Modern</button><button type="button" data-c="1">Classic keys</button></div>
+      <p class="note" id="ctlHelp"></p>
+    </aside>
+    <footer class="lb-roster"><h3>Fighters</h3><div id="heroSlot"><div class="heroes" id="heroes"></div></div></footer>
   </div>
 </section>
 
@@ -952,8 +1021,11 @@ function update(dt) {
   if (ml > .15) kbDir = Math.atan2(my, mx);
   if (me && me.mine && me.alive && !dbg.auto) { // run and guard share one stamina bar
     if (me.sta === undefined) me.sta = 1; if (me.sta <= 0) me.tired = true; else if (me.sta > .3) me.tired = false;
-    const wantG = (keys.guard || sticks.guard != null) && !app.menu && !(me.frz > 0), wantR = (keys.run || keys.dash || sticks.move.run) && ml > .2 && !wantG; let mul = 1; if (me.tired) keys.dash = false;
-    if (wantG && !me.tired) { me.guard = .12; me.guardV = .2; me.sta -= .2 * dt; mul = .45; }
+    const gDown = (keys.guard || sticks.guard != null) && !app.menu && !(me.frz > 0);
+    if (gDown && !me.gHeld && NOW >= (me.gCd || 0) && !me.tired) { me.guardT = .5; me.gCd = NOW + .9; me.sta -= .1; }
+    me.gHeld = gDown; me.guardT = Math.max(0, (me.guardT || 0) - dt);
+    const wantG = me.guardT > 0, wantR = (keys.run || keys.dash || sticks.move.run) && ml > .2 && !wantG; let mul = 1; if (me.tired) keys.dash = false;
+    if (wantG) { me.guard = .12; me.guardV = .2; mul = .45; }
     else if (wantR && !me.tired) { me.sta -= .36 * dt; mul = 1.5; me.dash = .12; me.dashV = .2; me.dashA = kbDir; if (Math.random() < dt * 14) PT.length < 300 && PT.push({ x: me.x + rand(-6, 6), y: me.y + rand(-2, 4), vx: -mx * 40, vy: -my * 40 - 20, life: .4, max: .4, s: rand(3, 6), c: '#8d889c', rot: 0, vr: 0 }); }
     else me.sta = Math.min(1, me.sta + (ml < .1 ? .5 : .2) * dt);
     me.sta = Math.max(0, me.sta); mx *= mul; my *= mul;
@@ -1796,7 +1868,7 @@ function buildVersus(list) {
 function drawVersus() { for (const v of VC) portrait(v.c, v.key, { spin: Math.sin(NOW * .6 + v.ph) * .7, o: v.o, t: NOW + v.ph }); }
 const PORTS = [];
 function openPick() { const slot = $('pickSlot'); slot.append($('heroes'), $('heroInfo')); $('pickModal').hidden = false; $('pickDone').focus(); }
-function closePick() { const m = $('pickModal'); if (!m || m.hidden) return; m.hidden = true; const col = $('createBtn').parentNode; col.insertBefore($('heroes'), $('createBtn')); col.insertBefore($('heroInfo'), $('createBtn')); }
+function closePick() { const m = $('pickModal'); if (!m || m.hidden) return; m.hidden = true; $('heroSlot').append($('heroes')); $('infoSlot').append($('heroInfo')); }
 
 function lobbyTick() {
   const local = Net.code === null, joining = !local && Net.jt === 0;
@@ -1937,14 +2009,15 @@ function toggleMenu(v) { sticks.guard = null; app.menu = v; show(v ? 'menu' : nu
 
 /* ================= menus ================= */
 function saveProf() { prof.name = clean($('nameIn').value) || prof.name || 'Wanderer'; $('nameIn').value = prof.name; try { localStorage.setItem('hollow-hours-prof', JSON.stringify({ name: prof.name, hero: prof.hero, ctl: prof.ctl })); } catch (e) {} }
-function portrait(c, key, live) {
+function portrait(c, key, live, nobg) {
+  if (nobg === undefined && c.id === 'featCv') nobg = true;
   const g = c.getContext('2d'), S = c.width; g.clearRect(0, 0, S, S);
   const v3 = window.V3D && V3D.keys[key];
-  const bg = g.createRadialGradient(S / 2, S * .62, 0, S / 2, S * .62, S * .7); bg.addColorStop(0, ({ vesper: '#5a3524', ilwen: '#39405f', bram: '#4a4630', wren: '#2f4a34', tundra: '#2b4a66', tatter: '#4a3327', bracken: '#3a2f4a' })[key] || '#33323f'); bg.addColorStop(1, '#14131c'); g.fillStyle = bg; g.fillRect(0, 0, S, S);
+  const bg = g.createRadialGradient(S / 2, S * .62, 0, S / 2, S * .62, S * .7); bg.addColorStop(0, ({ vesper: '#5a3524', ilwen: '#39405f', bram: '#4a4630', wren: '#2f4a34', tundra: '#2b4a66', tatter: '#4a3327', bracken: '#3a2f4a' })[key] || '#33323f'); bg.addColorStop(1, '#14131c'); g.fillStyle = bg; if (!nobg) g.fillRect(0, 0, S, S);
   if (v3) {
     g.save(); g.translate(S * .5, S * .9); const k3 = S / 80; g.scale(k3, k3);
     g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(0, 0, 22, 7, 0, 0, TAU); g.fill();
-    const o = live ? live.o : {}; V3D.draw(g, key, { moving: false, step: 0, t: live ? live.t : 1.3, dir: Math.PI / 2 - (live ? live.spin : .45), e: o }, 0, false); g.restore(); return;
+    const o = live ? live.o : {}; V3D.draw(g, key, { moving: false, step: 0, t: live ? live.t : 1.3, dir: Math.PI / 2 - (live ? live.spin : .45), e: o, hq: c.id === 'featCv' }, 0, false); g.restore(); return;
   }
   g.save(); g.translate(S * .47, S * .93); const k = S / 86; g.scale(k, k);
   g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(0, 0, 20, 6, 0, 0, TAU); g.fill();
@@ -1955,11 +2028,14 @@ function portrait(c, key, live) {
   else if (key === 'vesper') gl(GL.ember, 4, -46, 12, .8); else if (key === 'ilwen') { gl(GL.red, 16, -69, 13, .9); gl(GL.gold, 16, -69, 24, .3); } else if (key === 'bram') gl(GL.gold, -10.5, -13, 16, .8); else if (key === 'tundra') gl(GL.moon, 6, -46, 12, .8); else if (key === 'tatter') gl(GL.gold, 9, -52, 9, .9);
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
 }
-const CTL_HELP = ["A quick press fires at the nearest target; press and hold to bring up your range and aim by hand, then release to fire. The super and the secondary skill follow the same rule. Touch: left thumb moves; the Attack button fires at the nearest target on a tap, or hold it and slide to aim. Super, your secondary skill and Guard have their own buttons; double-tap and hold the move stick to dash. Keyboard and mouse: WASD to move, left-click to attack, right-click or R for your super, middle-click or E for your secondary skill. Double-tap a direction and keep it held to dash (or hold Shift); hold Space to guard. Dashing and guarding drain the blue SP bar, which refills fastest when you stand still.",
-  "Classic keys, keyboard only: the arrow keys move you and set your facing. S attacks, D uses your secondary skill and R your super, all aimed where you face, with a little help toward enemies in front of you. Hold a key to see its range before you let go. Double-tap an arrow and keep it held to dash (or hold A); hold Space to guard. Dashing and guarding drain the blue SP bar, which refills fastest when you stand still."];
+const CTL_HELP = ["A quick press fires at the nearest target; press and hold to bring up your range and aim by hand, then release to fire. The super and the secondary skill follow the same rule. Touch: left thumb moves; the Attack button fires at the nearest target on a tap, or hold it and slide to aim. Super, your secondary skill and Guard have their own buttons (Guard blocks for half a second per tap); double-tap and hold the move stick to dash. Keyboard and mouse: WASD to move, left-click to attack, right-click or R for your super, middle-click or E for your secondary skill. Double-tap a direction and keep it held to dash (or hold Shift); tap Space to guard for half a second, so time it just before a hit lands. Dashing and guarding use the blue SP bar, which refills fastest when you stand still.",
+  "Classic keys, keyboard only: the arrow keys move you and set your facing. S attacks, D uses your secondary skill and R your super, all aimed where you face, with a little help toward enemies in front of you. Hold a key to see its range before you let go. Double-tap an arrow and keep it held to dash (or hold A); tap Space to guard for half a second, so time it just before a hit lands. Dashing and guarding use the blue SP bar, which refills fastest when you stand still."];
 function setCtl(v, quiet) { prof.ctl = v ? 1 : 0; for (const b of $('ctlSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.c === prof.ctl)); $('ctlHelp').textContent = CTL_HELP[prof.ctl]; if (!quiet) saveProf(); }
 for (const b of $('ctlSeg').children) b.addEventListener('click', () => setCtl(+b.dataset.c));
-function pickHero(key) { prof.hero = key; for (const b of $('heroes').children) b.setAttribute('aria-pressed', String(b.dataset.h === key)); const h = HERO[key], box = $('heroInfo'); box.textContent = ''; const a = document.createElement('b'); a.textContent = 'Attack. '; const s = document.createElement('b'); s.textContent = ' Super. '; box.append(a, h.info[0], s, h.info[1]); if (h.info[2]) { const c = document.createElement('b'); c.textContent = ' Secondary. '; box.append(c, h.info[2]); } lobbySig = ''; }
+const FEAT = { c: null, key: 'vesper' };
+function feature(key) { const h = HERO[key]; if (!FEAT.c) { FEAT.c = $('featCv'); PORTS.push(FEAT); } FEAT.key = key; portrait(FEAT.c, key); $('featName').textContent = h.name; $('featRole').textContent = h.role; const pp = $('featPips'); pp.textContent = '';
+  ['HP', 'Reach', 'Hit'].forEach((l, i) => { const a = document.createElement('span'); a.textContent = l; const u = document.createElement('u'), f = document.createElement('i'); f.style.setProperty('--n', h.pips[i]); u.append(f); pp.append(a, u); }); }
+function pickHero(key) { prof.hero = key; feature(key); for (const b of $('heroes').children) b.setAttribute('aria-pressed', String(b.dataset.h === key)); const h = HERO[key], box = $('heroInfo'); box.textContent = ''; const a = document.createElement('b'); a.textContent = 'Attack. '; const s = document.createElement('b'); s.textContent = ' Super. '; box.append(a, h.info[0], s, h.info[1]); if (h.info[2]) { const c = document.createElement('b'); c.textContent = ' Secondary. '; box.append(c, h.info[2]); } lobbySig = ''; }
 function build() {
   const box = $('heroes');
   for (const key of HK) {
@@ -2097,7 +2173,7 @@ try {
       tintTo(D, gr);
       const yaw = swing ? yawLive : db * TAU3 / DIRS, ph2 = swing ? phLive : pb < 0 ? .5 : (pb + .5) / PHS;
       D.root.visible = true; D.root.rotation.y = yaw; D.mix.setTime(ph2 * D.clip.duration); for (const [o, q] of D.lock) o.quaternion.copy(q);
-      if (swing) { const ang = swingAng(1 - e.sw) * SWDIR; for (const [o, q] of D.arms) o.quaternion.copy(q); D.m.updateMatrixWorld(true);
+      if (swing && D.arms && e.sw > 0) { const ang = swingAng(1 - e.sw) * SWDIR; for (const [o, q] of D.arms) o.quaternion.copy(q); D.m.updateMatrixWorld(true);
         const o = D.arms[0][0]; o.parent.getWorldQuaternion(pq); ax.set(1, 0, 0).applyQuaternion(D.root.quaternion).applyQuaternion(pq.invert()); o.quaternion.premultiply(sq.setFromAxisAngle(ax, ang)); }
       D.hips.position.x = D.h0.x; D.hips.position.z = D.h0.z;
       const s = refH / D.h * (HEIGHT[key] || 1); D.root.scale.set(s, s, s); D.root.position.set(0, 0, 0);
@@ -2137,6 +2213,7 @@ try {
       const ph = an.moving ? (((an.step * .7) / (Math.PI * 2)) % 1 + 1) % 1 : .5;
       const X = -FX * PX, Y = -FY * PX, Wd = CW * PX, Ht = CH * PX, swing = D.arms && e.sw > 0;
       const db = ((Math.round(cur / (TAU3 / DIRS)) % DIRS) + DIRS) % DIRS, pb = an.moving ? Math.floor(ph * PHS) % PHS : -1, ck = key + gr + '|' + db + '|' + pb;
+      if (an.hq) { const C2 = renderPose(D, key, gr, db, pb, true, { sw: 0 }, cur, ph); e.m3 = C2.m3; g.drawImage(sil, X - 1.6, Y, Wd, Ht); g.drawImage(sil, X + 1.6, Y, Wd, Ht); g.drawImage(sil, X, Y - 1.6, Wd, Ht); g.drawImage(sil, X, Y + 1.6, Wd, Ht); g.drawImage(r.domElement, X, Y, Wd, Ht); return true; }
       let C = swing ? null : CACHE.get(ck);
       if (!C && !swing && MISS >= 2) { // not drawn yet: borrow the nearest pose already drawn and queue this one
         for (let k = 0; k <= DIRS / 2 && !C; k++) for (const dd of k ? [db + k, db - k] : [db]) { const d2 = ((dd % DIRS) + DIRS) % DIRS; C = CACHE.get(key + gr + '|' + d2 + '|' + pb) || CACHE.get(key + gr + '|' + d2 + '|-1'); if (C) break; }
