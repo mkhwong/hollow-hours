@@ -304,6 +304,7 @@ p{margin:0;line-height:1.4}
         <div class="wr-go"><button class="cta quest" id="questRoomBtn" type="button">Start team quest</button><button class="cta" id="startBtn" type="button">Start match</button></div>
         <div class="mlist" id="missionSeg" aria-label="Mission" hidden><div class="realm">Realm 1 · The Hollow Depths</div><button type="button" data-q="1"><b>Mission 1-1</b><small>The Sunken Hollows · islands 1–2 · 2 guardians</small></button><button type="button" data-q="2"><b>Mission 1-2</b><small>Into the Dark Void · islands 3–4 · 2 guardians</small></button><button type="button" class="soon" disabled aria-disabled="true"><b>Mission 1-3</b><small>The Ashen Spires · coming soon</small></button><button type="button" class="soon" disabled aria-disabled="true"><b>Mission 1-4</b><small>The Last Lantern · coming soon</small></button><div class="realm lava">Realm 2 · The Ember Wastes</div><button type="button" class="lava" data-q="3"><b>Mission 2-1</b><small>The Cinder Deep · lava islands 1–2 · 2 guardians</small></button><button type="button" class="lava" data-q="4"><b>Mission 2-2</b><small>The Molten Throne · lava islands 3–4 · 2 guardians</small></button></div>
         <div class="wr-rules">
+          <div class="seg" id="ruleSeg" aria-label="Rules"><button type="button" data-r="0">Knockouts</button><button type="button" data-r="1">Duel 1v1</button><button type="button" data-r="2">Survival</button></div>
           <div class="seg" id="modeSeg"><button type="button" data-m="0">Free-for-all</button><button type="button" data-m="1">Teams</button></div>
           <div class="seg" id="mapSeg" aria-label="Map"><button type="button" data-p="0">Hollow</button><button type="button" data-p="1">Graveyard</button><button type="button" data-p="2">Twin Bridges</button></div>
           <div class="step"><button type="button" id="botMinus" aria-label="Fewer bots">−</button><span id="botCount">Bots: 2</span><button type="button" id="botPlus" aria-label="More bots">+</button></div>
@@ -720,6 +721,13 @@ function moveEnt(e, dx, dy) { const n = Math.max(1, Math.ceil(Math.hypot(dx, dy)
 
 /* ================= fighters ================= */
 const HK = ['vesper', 'ilwen', 'bram', 'wren', 'tundra', 'tatter', 'bracken', 'warden'];
+// Each fighter's element, combat role and handling: rot = turn rate (degrees/s), acc = acceleration (px/s²)
+const FEEL = {
+  wren: { el: 'fire', role: 'Duellist', rot: 330, acc: 950 }, vesper: { el: 'fire', role: 'Assassin', rot: 290, acc: 850 },
+  warden: { el: 'water', role: 'Guardian healer', rot: 170, acc: 430 }, tatter: { el: 'water', role: 'Hooker', rot: 230, acc: 620 },
+  bram: { el: 'earth', role: 'Bruiser', rot: 190, acc: 520 }, bracken: { el: 'earth', role: 'Alchemist', rot: 220, acc: 600 },
+  ilwen: { el: 'wind', role: 'Power caster', rot: 250, acc: 720 }, tundra: { el: 'wind', role: 'Trapper', rot: 250, acc: 700 } };
+const ELEM = { fire: ['Fire', '#ff7b39'], water: ['Water', '#6fb6ff'], earth: ['Earth', '#c9a55c'], wind: ['Wind', '#7fe0b4'] };
 const HERO = {
   vesper: { name: 'Vesper', role: 'Gunslinger', sec: { t: 'stun', name: 'Stun', cd: 9 }, hp: 100, speed: 215, reload: 1.3, cd: .42, atk: 'v', range: 380, psp: 840, sup: 'g', srange: 360, need: 110, gw: .045, sg: { t: 'lob', R: 115 }, pips: [3, 5, 4],
     info: ['Fires a tight burst of four rounds.', 'Soul Grenade: lobs a blast over walls.', 'Stun Grenade: lob a flashbang where you aim; everyone caught in the burst is stunned for 1.3 seconds, unable to move or attack. Ready every 9 seconds.'] },
@@ -881,7 +889,7 @@ function syncNet() {
   for (const p of roster) if (p.jt > 0 && (p.jt < hjt || (p.jt === hjt && p.id < hid))) { hid = p.id; hjt = p.jt; }
   hostId = hid; iAmHost = hid === Net.id;
   // rules: highest version wins
-  for (const p of roster) { const c = p.pr.cfg; if (!c || typeof c !== 'object') continue; const v = num(c.cv, 0); if (v > cfg.cv || (v === cfg.cv && p.id === hostId && !iAmHost)) { cfg.cv = v; cfg.ph = clamp(c.ph | 0, 0, 2); cfg.mid = c.mid | 0; cfg.mode = c.mode ? 1 : 0; cfg.bots = clamp(c.bots | 0, 0, 5); cfg.goal = clamp(c.goal | 0, 1, 99); cfg.quest = c.quest ? 1 : 0; cfg.qseed = c.qseed | 0; cfg.map = clamp(c.map | 0, 0, MAPS.length - 1); cfg.rk = clamp(c.rk | 0, 0, 2); cfg.qm = clamp(c.qm | 0, 1, 4); } }
+  for (const p of roster) { const c = p.pr.cfg; if (!c || typeof c !== 'object') continue; const v = num(c.cv, 0); if (v > cfg.cv || (v === cfg.cv && p.id === hostId && !iAmHost)) { cfg.cv = v; cfg.ph = clamp(c.ph | 0, 0, 2); cfg.mid = c.mid | 0; cfg.mode = c.mode ? 1 : 0; cfg.bots = clamp(c.bots | 0, 0, 5); cfg.goal = clamp(c.goal | 0, 1, 99); cfg.quest = c.quest ? 1 : 0; cfg.qseed = c.qseed | 0; cfg.map = clamp(c.map | 0, 0, MAPS.length - 1); cfg.rk = clamp(c.rk | 0, 0, 2); cfg.qm = clamp(c.qm | 0, 1, 4); cfg.rule = clamp(c.rule | 0, 0, 2); } }
   for (const p of roster) {
     const pr = p.pr;
     if (p.id === hostId && !iAmHost) { const tl = num(pr.tl, null); if (tl !== null && tl !== match.tl) { match.tl = tl; match.left = tl; } }
@@ -904,7 +912,7 @@ function publish() {
   if (!Net.nr) return;
   const me = myEnt(), play = cfg.ph === 1 && myMid === cfg.mid;
   const pack = e => ({ s: [Math.round(e.x), Math.round(e.y), Math.ceil(e.hp), (e.alive ? 1 : 0) | (e.rv > 0 ? 2 : 0) | (e.inv > 0 ? 4 : 0) | (e.slow > 0 ? 8 : 0) | (e.frz > 0 ? 16 : 0) | (e.stn > 0 ? 32 : 0) | (e.guard > 0 ? 64 : 0) | (e.dash > 0 ? 128 : 0) | (e.out ? 256 : 0), Math.round(e.sup * 100)], sh: e.sh.map(o => o.ev), kb: e.kb });
-  const o = { n: prof.name, h: HK.indexOf(prof.hero), tm: prof.team, jt: Net.jt, m: myMid, cfg: { cv: cfg.cv, ph: cfg.ph, mid: cfg.mid, mode: cfg.mode, bots: cfg.bots, goal: cfg.goal, quest: cfg.quest, qseed: cfg.qseed | 0, map: cfg.map | 0, rk: cfg.rk | 0, qm: clamp(cfg.qm | 0, 1, 4) }, s: null, sh: null, kb: null, tl: iAmHost ? Math.max(0, Math.round(match.left)) : null, bots: null };
+  const o = { n: prof.name, h: HK.indexOf(prof.hero), tm: prof.team, jt: Net.jt, m: myMid, cfg: { cv: cfg.cv, ph: cfg.ph, mid: cfg.mid, mode: cfg.mode, bots: cfg.bots, goal: cfg.goal, quest: cfg.quest, qseed: cfg.qseed | 0, map: cfg.map | 0, rk: cfg.rk | 0, rule: cfg.rule | 0, qm: clamp(cfg.qm | 0, 1, 4) }, s: null, sh: null, kb: null, tl: iAmHost ? Math.max(0, Math.round(match.left)) : null, bots: null };
   if (me && play) Object.assign(o, pack(me));
   if (iAmHost && play && cfg.quest) { o.qs = [QS.act, QS.cl, Math.round(QS.t * 10), Math.round(QS.hpx * 10), QS.cg ? 1 : 0]; o.qf = [...ents.values()].filter(e => e.q && e.mine).map(e => [+e.id.slice(1), QK.indexOf(e.hero), e.room, e.boss || 0, pack(e).s, e.sh.map(x => x.ev), e.grade || 0]); }
   else if (iAmHost && play) o.bots = [...ents.values()].filter(e => e.isBot && e.mine).map(e => Object.assign({ i: e.id, n: e.name, h: HK.indexOf(e.hero), tm: e.team }, pack(e)));
@@ -917,11 +925,12 @@ function goHome(msg) { Net.leave(); ents.clear(); if (cfg.quest) { cfg.quest = 0
 async function enterRoom(code, rk) {
   wakeAudio(); saveProf();
   const ok = await Net.join(code); if (!ok) { homeMsg = 'Could not join that room. Check the code and try again.'; netLine(); return; }
-  ents.clear(); myMid = -1; roster = []; Object.assign(cfg, { cv: 0, ph: 0, mid: 0, mode: 0, bots: rk === 1 ? 0 : code === null ? 3 : 1, goal: 8, quest: 0, map: 0, rk: rk | 0, qm: 1 }); match.tl = null; if (ROWS !== ARENA) setMap(ARENA);
+  ents.clear(); myMid = -1; roster = []; Object.assign(cfg, { cv: 0, ph: 0, mid: 0, mode: 0, bots: rk === 1 ? 0 : code === null ? 3 : 1, goal: 8, quest: 0, map: 0, rk: rk | 0, qm: 1, rule: 0 }); match.tl = null; if (ROWS !== ARENA) setMap(ARENA);
   if (code === null) { Net.id = 'me'; Net.jt = 1; iAmHost = true; hostId = 'me'; cfg.cv = 1; } else { Net.id = null; Net.jt = 0; Net.joinT = performance.now(); iAmHost = false; hostId = null; }
   app.screen = 'lobby'; lobbySig = ''; show('lobby'); hudOn(false);
 }
 function respawn(e) {
+  e.mvx = e.mvy = 0; e.hd = undefined;
   if (cfg.quest) { questRespawn(e); return; }
   const pool = cfg.mode === 1 ? SPAWNS.filter(s => s.side === e.team) : SPAWNS; let best = pool[0], bv = -1;
   for (const s of pool) { let m = 1e9; for (const o of ents.values()) if (o !== e && o.alive && hostile(e.id, e.team, o)) m = Math.min(m, Math.hypot(o.x - s.x, o.y - s.y)); m += rand(0, 180); if (m > bv) { bv = m; best = s; } }
@@ -932,7 +941,7 @@ function makeBot(i) {
   let t0 = prof.team === 0 ? 1 : 0, t1 = prof.team === 1 ? 1 : 0; for (const p of roster) p.team ? t1++ : t0++; for (const o of ents.values()) if (o.isBot) o.team ? t1++ : t0++;
   e.team = t1 < t0 ? 1 : 0; ents.set(id, e); respawn(e); return e;
 }
-const PVPMAX = 6; const humans = () => roster.length + 1, botCap = () => cfg.rk === 1 ? 0 : Math.max(0, Math.min(5, PVPMAX - humans()));
+const PVPMAX6 = 6; let PVPMAX = 6; const humans = () => roster.length + 1, botCap = () => { PVPMAX = cfg.rule === 1 ? 2 : PVPMAX6; return cfg.rk === 1 ? 0 : Math.max(0, Math.min(5, PVPMAX - humans())); };
 const teamCount = t => (prof.team === t ? 1 : 0) + roster.filter(p => p.team === t).length;
 function ensureBots() {
   for (let i = 0; i < 5; i++) { const id = 'b' + (i + 1), e = ents.get(id); if (i < cfg.bots) { if (!e) makeBot(i); else if (!e.mine) { e.mine = true; e.kb = Object.assign({}, e.kb); e.sh = []; e.sid = e.lastShot + 1; } } else if (e) ents.delete(id); }
@@ -957,9 +966,11 @@ function beginMatch() {
   let me = myEnt(); if (!me) { me = newEnt(Net.id, true); ents.set(Net.id, me); }
   me.name = prof.name; me.hero = prof.hero; me.team = prof.team; me.kb = {}; me.sup = 0; me.sh = []; respawn(me);
   cam.x = me.x; cam.y = me.y; $('feed').textContent = ''; app.screen = 'play'; app.menu = false; show(null); hudOn(true); sfx('go');
-  $('goal').textContent = (cfg.mode ? 'Team to ' : 'First to ') + cfg.goal;
+  for (const e of ents.values()) e.out = false; me.out = false;
+  $('goal').textContent = cfg.rule === 1 ? 'Duel · first to 3' : cfg.rule === 2 ? (cfg.mode ? 'Survival · last team standing' : 'Survival · last one standing') : (cfg.mode ? 'Team to ' : 'First to ') + cfg.goal;
 }
-function startMatch() { wakeAudio(); setCfg({ ph: 1, mid: (Math.random() * 1e9) | 0 || 1, goal: cfg.mode ? 12 : 8, quest: 0 }); match.left = DUR; }
+function startMatch() { wakeAudio(); if (cfg.rule === 1 && cfg.bots + humans() < 2) cfg.bots = 1; setCfg({ ph: 1, mid: (Math.random() * 1e9) | 0 || 1, goal: cfg.rule === 1 ? 3 : cfg.rule === 2 ? 99 : cfg.mode ? 12 : 8, quest: 0, bots: cfg.bots }); match.left = DUR; }
+function standing() { const up = [...ents.values()].filter(e => !e.q && !e.out); const sides = new Set(up.map(e => cfg.mode ? 't' + e.team : e.id)); return { n: sides.size, up }; }
 function tally() {
   const k = new Map(); for (const e of ents.values()) for (const id in e.kb) k.set(id, (k.get(id) || 0) + num(e.kb[id], 0));
   const rows = []; for (const e of ents.values()) { let d = 0; for (const id in e.kb) d += num(e.kb[id], 0); rows.push({ id: e.id, name: e.name, team: e.team, bot: e.isBot, k: k.get(e.id) || 0, d }); }
@@ -972,7 +983,7 @@ function flow(dt) {
   if (cfg.ph === 1 && cfg.quest) { if (myMid !== cfg.mid) { if (Net.id && Net.jt > 0) beginQuest(); } else questFlow(dt); return; }
   if (iAmHost && cfg.ph === 1 && myMid === cfg.mid) {
     match.left -= dt; ensureBots();
-    if (match.t > 2 && (match.left <= 0 || tally().top >= cfg.goal)) setCfg({ ph: 2 });
+    if (match.t > 2 && (match.left <= 0 || tally().top >= cfg.goal || (cfg.rule === 2 && match.t > 4 && standing().n <= 1))) setCfg({ ph: 2 });
   } else if (!iAmHost && cfg.ph === 1) match.left -= dt;
   if (cfg.ph === 1 && myMid !== cfg.mid && Net.id && (Net.jt > 0)) beginMatch();
   else if (cfg.ph === 2 && app.screen !== 'end') showEnd();
@@ -1066,7 +1077,7 @@ function hurt(e, dmg, by, kx, ky, knock, slow) {
   e.hp -= dmg; e.lastHit = NOW; e.rv = Math.max(e.rv, .9); e.flash = .18; text(e, dmg);
   const l = Math.hypot(kx, ky) || 1; e.kx += kx / l * knock; e.ky += ky / l * knock; if (slow) e.slow = slow;
   if (e === myEnt()) { G.hurt = 1; G.shake = Math.max(G.shake, .5); sfx('hurt'); }
-  if (e.hp <= 0) { e.hp = 0; e.alive = false; e.respawnT = 3; if (cfg.quest && !e.q && !e.isBot) { e.lives = Math.max(0, (e.lives === undefined ? QLIVES : e.lives) - 1); if (!e.lives) e.out = true; } e.vx = e.vy = 0; e.kb[by] = (e.kb[by] || 0) + 1; deathFx(e); if (e.hero === 'slime') emit(e, 'O', e.x, e.y, 0, slimeCol(e)); }
+  if (e.hp <= 0) { e.hp = 0; e.alive = false; e.respawnT = 3; if (cfg.quest && !e.q && !e.isBot) { e.lives = Math.max(0, (e.lives === undefined ? QLIVES : e.lives) - 1); if (!e.lives) e.out = true; } else if (!cfg.quest && cfg.rule === 2) e.out = true; e.vx = e.vy = 0; e.kb[by] = (e.kb[by] || 0) + 1; deathFx(e); if (e.hero === 'slime') emit(e, 'O', e.x, e.y, 0, slimeCol(e)); }
 }
 function text(e, v) { if (TX.length < 40) TX.push({ x: e.x + rand(-8, 8), y: e.y - 70, v: Math.round(v), life: .7 }); }
 function shards(x, y, cols, n, force) { for (let i = 0; i < n && PT.length < 300; i++) { const a = rand(0, TAU), v = rand(40, force); PT.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: rand(.35, .7), max: .7, s: rand(2.5, 6), c: cols[i % cols.length], rot: rand(0, TAU), vr: rand(-9, 9) }); } }
@@ -1111,11 +1122,20 @@ function stepMine(e, dt, mx, my) {
   if (e.frz > 0) { e.frz -= dt; mx = my = 0; e.dash = 0; } if (e.stn > 0) e.stn -= dt;
   if (e.haste > 0) { e.haste -= dt; if (Math.random() < dt * 14) glowAt(GL.acid, e.x + rand(-8, 8), e.y - rand(4, 30), 10, .35, -30); }
   e.goo = (e.goo || 0) - dt; const h = HERO[e.hero], sp = (e.spd || h.speed) * (e.slow > 0 ? (e.goo > 0 ? .35 : .55) : 1) * (e.haste > 0 ? 1.45 : 1), px = e.x, py = e.y, dec = Math.pow(.003, dt);
-  moveEnt(e, (mx * sp + e.kx) * dt, (my * sp + e.ky) * dt); e.kx *= dec; e.ky *= dec;
+  const fl = FEEL[e.hero];
+  if (fl && !e.q && !e.leap) { // turn toward the stick at the fighter's turn rate and build up speed, instead of snapping
+    const ml = Math.hypot(mx, my), wa = Math.atan2(my, mx); if (e.hd === undefined) { e.hd = ml > .05 ? wa : 0; e.mvx = e.mvy = 0; }
+    let tx = 0, ty = 0;
+    if (ml > .05) { let d = Math.atan2(Math.sin(wa - e.hd), Math.cos(wa - e.hd)); const st = fl.rot * Math.PI / 180 * dt * (e.dash > 0 ? .8 : 1); e.hd += Math.max(-st, Math.min(st, d)); d = Math.atan2(Math.sin(wa - e.hd), Math.cos(wa - e.hd)); const f = Math.max(0, Math.cos(d)) ** .7; tx = Math.cos(e.hd) * ml * sp * f; ty = Math.sin(e.hd) * ml * sp * f; }
+    const dvx = tx - e.mvx, dvy = ty - e.mvy, dl = Math.hypot(dvx, dvy), a = fl.acc * (ml > .05 ? 1 : 1.7) * dt; // braking is quicker than speeding up
+    if (dl <= a) { e.mvx = tx; e.mvy = ty; } else { e.mvx += dvx / dl * a; e.mvy += dvy / dl * a; }
+    moveEnt(e, (e.mvx + e.kx) * dt, (e.mvy + e.ky) * dt); }
+  else moveEnt(e, (mx * sp + e.kx) * dt, (my * sp + e.ky) * dt);
+  e.kx *= dec; e.ky *= dec;
   if (IC.length && !e.leap) for (const c of IC) { if (!iceFoe(c, e.id, e.team)) continue; const dx = e.x - c.x, dy = e.y - c.y, d = Math.hypot(dx, dy) || 1, pd = Math.hypot(px - c.x, py - c.y);
     if (pd >= c.R && d < c.R + e.r) { e.x = c.x + dx / d * (c.R + e.r); e.y = c.y + dy / d * (c.R + e.r); collide(e); }
     else if (pd < c.R && d > c.R - e.r) { const k = Math.max(0, c.R - e.r); e.x = c.x + dx / d * k; e.y = c.y + dy / d * k; collide(e); } }
-  e.vx = (e.x - px) / dt; e.vy = (e.y - py) / dt; e.tx = e.x; e.ty = e.y;
+  e.vx = (e.x - px) / dt; e.vy = (e.y - py) / dt; e.tx = e.x; e.ty = e.y; if (e.mvx !== undefined && Math.hypot(e.vx, e.vy) < Math.hypot(e.mvx, e.mvy) * .5) { e.mvx = e.vx; e.mvy = e.vy; }
   e.cd -= e.goo > 0 ? dt * .5 : dt; e.inv -= dt; e.rv -= dt; e.slow -= dt; e.scd = (e.scd || 0) - dt; e.guard = (e.guard || 0) - dt; e.dash = (e.dash || 0) - dt;
   if (e.ammo < 3) e.ammo = Math.min(3, e.ammo + dt / (h.reload * (e === myEnt() ? 1 - gearQ('weapon') * .02 : 1)));
   if (!e.q && !cfg.quest && NOW - e.lastHit > 5 && e.hp < h.hp) e.hp = Math.min(h.hp, e.hp + 4 * dt);
@@ -2087,27 +2107,29 @@ function lobbyTick() {
     if (cfg.mode && roster.filter(p => p.team === prof.team).length >= 3 && roster.filter(p => p.team !== prof.team).length < 3) { prof.team = prof.team ? 0 : 1; lobbySig = ''; }
     if (iAmHost && cfg.bots > botCap()) setCfg({ bots: botCap() }); }
   const list = [{ id: Net.id, name: prof.name, hero: prof.hero, team: prof.team, me: true }, ...roster];
-  const sig = JSON.stringify([list.map(p => [p.id, p.name, p.hero, p.team]), hostId, iAmHost, cfg.mode, cfg.bots, cfg.map, cfg.rk, cfg.qm, joining, Net.code]);
+  const sig = JSON.stringify([list.map(p => [p.id, p.name, p.hero, p.team]), hostId, iAmHost, cfg.mode, cfg.bots, cfg.map, cfg.rk, cfg.qm, cfg.rule, joining, Net.code]);
   if (sig === lobbySig) return; lobbySig = sig;
   $('lobbyKind').textContent = local ? 'Practice room' : 'Room code'; $('lobbyCode').textContent = local ? 'SOLO' : Net.code.toUpperCase(); $('copyBtn').hidden = local;
   buildVersus(list); ROOMF.list = list; $('stageNote').textContent = (list.length > 4 ? '+' + (list.length - 4) + ' more players' + (cfg.bots ? ' · ' : '') : '') + (cfg.bots ? '+' + cfg.bots + (cfg.bots === 1 ? ' bot' : ' bots') : '');
   { const h = HERO[prof.hero]; $('roomName').textContent = h.name; $('roomRole').textContent = h.role; pipsInto($('roomPips'), h); if (!(window.V3D && V3D.show)) portrait($('roomCv'), prof.hero);
-    const qr = cfg.rk === 1; $('roomBrief').textContent = qr ? qName() + ': ' + qTitle() + '. ' + ['Wake the drowned halls of Mossgate and Bonewater, where the dead still keep watch.', 'Cross the Shattered Steps to the Heart of the Void, where the hollow lights go out.', 'Islands adrift on a lava sea. Cinder Knights hold the bridges and fire vents wait underfoot.', 'Climb the Slagwater Crossing to the Throne of Cinders and put out the Molten King.'][((cfg.qm | 0) || 1) - 1] + ' Clear four rooms per island, then its guardian. 8 lives each.' : (local ? 'Practice room: brawl against bots on ' : 'PvP: brawl on ') + MAPS[cfg.map | 0].name + (cfg.mode ? ' in teams.' : ', free-for-all.') + ' First to ' + cfg.goal + ' knockouts wins.';
+    const qr = cfg.rk === 1; $('roomBrief').textContent = qr ? qName() + ': ' + qTitle() + '. ' + ['Wake the drowned halls of Mossgate and Bonewater, where the dead still keep watch.', 'Cross the Shattered Steps to the Heart of the Void, where the hollow lights go out.', 'Islands adrift on a lava sea. Cinder Knights hold the bridges and fire vents wait underfoot.', 'Climb the Slagwater Crossing to the Throne of Cinders and put out the Molten King.'][((cfg.qm | 0) || 1) - 1] + ' Clear four rooms per island, then its guardian. 8 lives each.' : (local ? 'Practice room on ' : 'PvP on ') + MAPS[cfg.map | 0].name + '. ' + (cfg.rule === 1 ? 'Duel: one on one, first to 3 knockouts.' : cfg.rule === 2 ? 'Survival: no respawns, ' + (cfg.mode ? 'last team standing wins.' : 'last one standing wins.') : (cfg.mode ? 'Teams, ' : 'Free-for-all, ') + 'first to ' + (cfg.mode ? 12 : 8) + ' knockouts.');
     if (RSEEN.code !== Net.code) { RSEEN.clear(); RSEEN.code = Net.code; RLOG.length = 0; roomLog(local ? 'Practice room opened.' : 'Room ' + Net.code.toUpperCase() + ' opened. Share the code so friends can join.', true); roomLog('Tap Space to guard for half a second; double-tap a direction to dash.'); roomLog('In the quest, HP only comes back in green healing circles and from red slimes.'); }
     const now = new Map(roster.map(p => [p.id, p.name])); for (const [id, n] of now) if (!RSEEN.has(id)) roomLog(n + ' has joined.', true); for (const [id, n] of RSEEN) if (id !== 'code' && !now.has(id)) { roomLog(n + ' has left.', true); RSEEN.delete(id); } for (const [id, n] of now) RSEEN.set(id, n); }
   const qr2 = cfg.rk === 1; $('questRoomBtn').hidden = cfg.rk === 2; $('missionSeg').hidden = !qr2; for (const b of $('missionSeg').querySelectorAll('button')) if (!b.disabled) b.setAttribute('aria-pressed', String(+b.dataset.q === ((cfg.qm | 0) || 1))); $('questRoomBtn').textContent = 'Start ' + qName(); $('startBtn').hidden = qr2; document.querySelector('.wr-rules').hidden = qr2; $('mapNote').hidden = qr2;
   $('lobbyKind').textContent = qr2 ? (local ? 'Quest room · solo' : 'Quest room code') : local ? 'Practice room' : cfg.rk === 2 ? 'PvP room code' : 'Room code';
   $('teamSeg').hidden = !cfg.mode || qr2; for (const b of $('teamSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.t === prof.team));
-  $('hostBox').hidden = !iAmHost; for (const b of $('modeSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.m === cfg.mode)); for (const b of $('mapSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.p === (cfg.map | 0))); $('mapNote').textContent = 'Map: ' + MAPS[cfg.map | 0].name;
-  $('botCount').textContent = 'Bots: ' + cfg.bots + ' · max 3v3';
+  $('hostBox').hidden = !iAmHost; for (const b of $('modeSeg').children) { b.setAttribute('aria-pressed', String(+b.dataset.m === cfg.mode)); b.disabled = cfg.rule === 1; } for (const b of $('ruleSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.r === (cfg.rule | 0))); for (const b of $('mapSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.p === (cfg.map | 0))); $('mapNote').textContent = 'Map: ' + MAPS[cfg.map | 0].name;
+  $('botCount').textContent = 'Bots: ' + cfg.bots + (cfg.rule === 1 ? ' · 1v1' : ' · max 3v3');
   $('lobbyNote').textContent = joining ? 'Joining…' : iAmHost ? (local ? 'Practice runs on this device only.' : 'Give the code to anyone who can open this page. They pick Join room and type it in.') : 'Waiting for the host to start the match.';
 }
 function showEnd() {
   if (cfg.quest) { questWin(); return; }
   const t = tally(), me = t.rows.find(r => r.id === Net.id); app.screen = 'end'; app.menu = false; hudOn(false);
   let title, line;
-  if (cfg.mode) { const w = t.tk[0] === t.tk[1] ? -1 : t.tk[0] > t.tk[1] ? 0 : 1; title = w < 0 ? 'Draw' : w === prof.team ? 'Your team wins' : 'Your team lost'; line = 'Ember ' + t.tk[0] + ' : ' + t.tk[1] + ' Moon'; }
-  else { const top = t.rows[0]; title = top && top.id === Net.id ? 'You win' : (top ? top.name + ' wins' : 'Match over'); line = me ? 'You finished with ' + me.k + (me.k === 1 ? ' knockout' : ' knockouts') + ' and went down ' + me.d + (me.d === 1 ? ' time.' : ' times.') : ''; }
+  if (cfg.mode && cfg.rule !== 2) { const w = t.tk[0] === t.tk[1] ? -1 : t.tk[0] > t.tk[1] ? 0 : 1; title = w < 0 ? 'Draw' : w === prof.team ? 'Your team wins' : 'Your team lost'; line = 'Ember ' + t.tk[0] + ' : ' + t.tk[1] + ' Moon'; }
+  if (cfg.rule === 2) { const st = standing(); if (cfg.mode) { const w = st.n === 1 ? st.up[0].team : -1; title = w < 0 ? 'Time up · draw' : w === prof.team ? 'Your team survived' : 'Your team fell'; line = w < 0 ? 'More than one team was still standing.' : (w ? 'Moon' : 'Ember') + ' is the last team standing.'; }
+    else { const w = st.n === 1 ? st.up[0] : null; title = w ? (w.id === Net.id ? 'Last one standing: you' : w.name + ' survived') : 'Time up · draw'; line = w ? 'Everyone else was knocked out.' : 'More than one fighter was still standing.'; } }
+  else if (cfg.mode) {} else { const top = t.rows[0]; title = top && top.id === Net.id ? 'You win' : (top ? top.name + ' wins' : 'Match over'); line = me ? 'You finished with ' + me.k + (me.k === 1 ? ' knockout' : ' knockouts') + ' and went down ' + me.d + (me.d === 1 ? ' time.' : ' times.') : ''; }
   $('endTitle').textContent = title; $('endLine').textContent = line;
   const box = $('endList'); box.textContent = '';
   for (const r of t.rows) box.append(rowEl(r.name, (r.bot ? 'bot · ' : '') + r.d + ' down', (cfg.mode ? 't' + r.team : '') + (r.id === Net.id ? ' me' : ''), r.k));
@@ -2307,8 +2329,8 @@ function buildGear() { const box = $('gearList'); box.textContent = '';
     b.addEventListener('click', () => { for (const o of box.children) o.setAttribute('aria-pressed', String(o === b)); $('gearNote').textContent = g.name + ' · Lv ' + g.lv + '. ' + g.info(g.lv); }); box.append(b); }
   const rg = $('roomGear'); rg.textContent = ''; for (const k of ['shield', 'weapon', 'boots']) { const g = GEAR[k], d = document.createElement('div'); d.className = 'gcard'; d.innerHTML = g.icon; const n = document.createElement('b'); n.textContent = g.name; const l = document.createElement('i'); l.textContent = 'Level ' + g.lv; const t = document.createElement('small'); t.textContent = g.info(g.lv); d.append(n, l, t); rg.append(d); } }
 const FEAT = { c: null, key: 'vesper', yaw: .45, drag: null };
-function feature(key) { const h = HERO[key]; if (!FEAT.c) { FEAT.c = $('featCv'); PORTS.push(FEAT); } FEAT.key = key; FEAT.yaw = .45; portrait(FEAT.c, key, { o: FEAT, t: NOW, spin: FEAT.yaw }); $('featName').textContent = h.name; $('featRole').textContent = h.role; const pp = $('featPips'); pp.textContent = '';
-  ['HP', 'Reach', 'Hit'].forEach((l, i) => { const a = document.createElement('span'); a.textContent = l; const u = document.createElement('u'), f = document.createElement('i'); f.style.setProperty('--n', h.pips[i]); u.append(f); pp.append(a, u); }); }
+function feature(key) { const h = HERO[key]; if (!FEAT.c) { FEAT.c = $('featCv'); PORTS.push(FEAT); } FEAT.key = key; FEAT.yaw = .45; portrait(FEAT.c, key, { o: FEAT, t: NOW, spin: FEAT.yaw }); $('featName').textContent = h.name; const fe = FEEL[key]; $('featRole').textContent = fe ? ELEM[fe.el][0] + ' · ' + fe.role : h.role; $('featRole').style.color = fe ? ELEM[fe.el][1] : ''; const pp = $('featPips'); pp.textContent = '';
+  ['HP', 'Reach', 'Hit', 'Turn'].forEach((l, i) => { const a = document.createElement('span'); a.textContent = l; const u = document.createElement('u'), f = document.createElement('i'); f.style.setProperty('--n', i < 3 ? h.pips[i] : FEEL[key] ? Math.round((FEEL[key].rot - 120) / 210 * 4 + 1) : 3); u.append(f); pp.append(a, u); }); }
 const SKL = {
   vesper: [['Burst Fire', 'fires four quick rounds in a tight line.'], ['Stun Grenade', 'lob a flashbang that stuns everyone caught for 1.3 s.'], ['Soul Grenade', 'lob a big blast over walls.']],
   ilwen: [['Moon Bolt', 'one heavy bolt that passes through fighters.'], ['Triple Bolt', 'three piercing moon bolts in a fan.'], ['Moonfall', 'a ring that throws back and slows everyone close.']],
@@ -2377,7 +2399,8 @@ $('practiceBtn').addEventListener('click', () => { homeMsg = ''; enterRoom(null,
 $('leaveBtn').addEventListener('click', () => goHome()); $('endLeaveBtn').addEventListener('click', () => goHome()); $('quitBtn').addEventListener('click', () => goHome());
 $('copyBtn').addEventListener('click', () => { const b = $('copyBtn'), code = (Net.code || '').toUpperCase(); const done = t => { b.textContent = t; setTimeout(() => b.textContent = 'Copy code', 1600); }; try { navigator.clipboard.writeText(code).then(() => done('Copied'), () => done('Code: ' + code)); } catch (e) { done('Code: ' + code); } });
 for (const b of $('teamSeg').children) b.addEventListener('click', () => { const t = +b.dataset.t; if (t !== prof.team && roster.filter(p => p.team === t).length >= 3) { roomLog('Team ' + (t ? 'Moon' : 'Ember') + ' is full: 3 a side.'); return; } prof.team = t; lobbySig = ''; });
-for (const b of $('modeSeg').children) b.addEventListener('click', () => { if (iAmHost) { setCfg({ mode: +b.dataset.m }); lobbySig = ''; } });
+for (const b of $('modeSeg').children) b.addEventListener('click', () => { if (iAmHost && cfg.rule !== 1) { setCfg({ mode: +b.dataset.m }); lobbySig = ''; } });
+for (const b of $('ruleSeg').children) b.addEventListener('click', () => { if (!iAmHost) return; const r = +b.dataset.r; setCfg(r === 1 ? { rule: 1, mode: 0, bots: Math.min(cfg.bots, Math.max(0, 2 - humans())) } : { rule: r }); lobbySig = ''; });
 for (const b of $('mapSeg').children) b.addEventListener('click', () => { if (iAmHost) { setCfg({ map: +b.dataset.p }); lobbySig = ''; } });
 $('botMinus').addEventListener('click', () => { if (iAmHost && cfg.bots > 0) setCfg({ bots: cfg.bots - 1 }); });
 $('botPlus').addEventListener('click', () => { if (iAmHost && cfg.bots < botCap()) setCfg({ bots: cfg.bots + 1 }); else if (iAmHost) roomLog('A PvP room holds 6 fighters at most: 3 vs 3.'); });
