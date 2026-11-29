@@ -1147,7 +1147,7 @@ function update(dt) {
     const b = B[i]; b.life -= dt;
     if (b.kind === 9) { // Tatter's anchor flies out to its reach, then the chain reels it back to him
       const o = ents.get(b.owner);
-      if (!b.back && (!o || Math.hypot(b.x - b.sx, b.y - b.sy) >= b.rng || hardAt(b.x + b.vx * dt, b.y + b.vy * dt) || (cfg.quest && GRID[tileOf(b.x) + tileOf(b.y) * MW] === 3))) { b.back = true; b.hit = new Set(); b.dmg = 8; b.knock = -60; }
+      if (!b.back && (!o || Math.hypot(b.x - b.sx, b.y - b.sy) >= b.rng || hardAt(b.x + b.vx * dt, b.y + b.vy * dt) || (cfg.quest && outerVoid(b.x, b.y)))) { b.back = true; b.hit = new Set(); b.dmg = 8; b.knock = -60; }
       if (b.back) { if (!o || !o.alive) { B.splice(i, 1); continue; } const dx = o.x - b.x, dy = o.y - 12 - b.y, l = Math.hypot(dx, dy) || 1; if (l < 26) { B.splice(i, 1); continue; } b.vx = dx / l * 1250; b.vy = dy / l * 1250; }
       b.life = 9; }
     if (b.home) { const sp = Math.hypot(b.vx, b.vy); let ang = Math.atan2(b.vy, b.vx), tg = null, bd = 460 * 460; for (const e of ents.values()) { if (!e.alive || !hostile(b.owner, b.team, e)) continue; const d = (e.x - b.x) ** 2 + (e.y - 10 - b.y) ** 2; if (d < bd) { bd = d; tg = e; } }
@@ -1155,7 +1155,7 @@ function update(dt) {
       b.vx = Math.cos(ang) * sp; b.vy = Math.sin(ang) * sp; b.age = (b.age || 0) + dt; }
     b.x += b.vx * dt; b.y += b.vy * dt; if (b.kind === 1) { b.rot += dt * 9; if (Math.random() < dt * 40) glowAt(GL.gold, b.x, b.y, 9, .25); }
     let gone = b.life <= 0; if (gone && !b.pierce) { shards(b.x, b.y, ['#ffe2b0', '#8d8fa3'], 3, 90); glowAt(GL.white, b.x, b.y, 14, .12); }
-    if (!gone && b.fr && b.kind !== 9 && GRID[tileOf(b.x) + tileOf(b.y) * MW] === 3) { gone = true; glowAt(GL.white, b.x, b.y, 10, .1); }
+    if (!gone && b.fr && b.kind !== 9 && outerVoid(b.x, b.y)) { gone = true; glowAt(GL.white, b.x, b.y, 10, .1); }
     if (!gone && b.kind !== 9 && hardAt(b.x, b.y)) { gone = true; shards(b.x, b.y, ['#8d8fa3', '#565868'], 3, 110); }
     if (!gone) for (const c of IC) { if (!iceFoe(c, b.owner, b.team)) continue; const d = Math.hypot(b.x - c.x, b.y - c.y), pd = Math.hypot(b.x - b.vx * dt - c.x, b.y - b.vy * dt - c.y); if ((d - c.R) * (pd - c.R) <= 0) { gone = true; shards(b.x, b.y, ['#bfeaff', '#f4fbff'], 4, 140); glowAt(GL.moon, b.x, b.y, 20, .15); break; } }
     if (!gone) for (const e of ents.values()) {
@@ -1584,6 +1584,12 @@ async function startQuest() {
   Object.assign(cfg, { cv: 1, ph: 1, mid: (Math.random() * 1e9) | 0 || 1, mode: 1, bots: 0, goal: 8, quest: 1, qseed: (Math.random() * 1e9) | 0 || 1 }); beginQuest();
 }
 const QLIVES = 8;
+function outerVoid(x, y) { // void open to the map edge stops shots; pits inside the floor plate don't
+  if (!QW.ov || QW.ovG !== GRID) { const ov = new Uint8Array(MW * MH), q = []; QW.ov = ov; QW.ovG = GRID;
+    const seed = (c, r) => { const k = c + r * MW; if (GRID[k] === 3 && !ov[k]) { ov[k] = 1; q.push(k); } };
+    for (let c = 0; c < MW; c++) { seed(c, 0); seed(c, MH - 1); } for (let r = 0; r < MH; r++) { seed(0, r); seed(MW - 1, r); }
+    while (q.length) { const k = q.pop(), c = k % MW, r = (k - c) / MW; if (c > 0) seed(c - 1, r); if (c < MW - 1) seed(c + 1, r); if (r > 0) seed(c, r - 1); if (r < MH - 1) seed(c, r + 1); } }
+  const c = tileOf(x), r = tileOf(y); return c < 0 || r < 0 || c >= MW || r >= MH || QW.ov[c + r * MW] === 1; }
 const questOut = () => { const ps = [...ents.values()].filter(e => !e.q && !e.isBot); return ps.length > 0 && ps.every(e => e.out); };
 function questRespawn(e) {
   if (e.q) return;
