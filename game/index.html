@@ -187,6 +187,8 @@ p{margin:0;line-height:1.4}
 .mode:hover:not(:disabled){transform:translateX(3px);background:rgba(30,28,40,.95)}
 .m-quest{border-left-color:var(--moon);background:linear-gradient(90deg,rgba(157,184,255,.2),var(--panel) 70%)}
 .m-quest b{color:var(--moon)}
+.m-pvp{border-left-color:var(--ember);background:linear-gradient(90deg,rgba(255,138,76,.18),var(--panel) 70%)}.m-pvp b{color:var(--ember)}
+#openList .item u{display:inline-block;vertical-align:1px;text-decoration:none;font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:2px 5px;border-radius:2px;margin-right:4px;color:#0d0c12;background:var(--moon)}#openList .item u.pvp{background:var(--ember)}
 #practiceBtn{border-left-color:var(--ember)}
 .m-room{border-left-color:var(--gold)}
 .lb-join{display:flex;gap:6px}
@@ -255,7 +257,8 @@ p{margin:0;line-height:1.4}
     </header>
     <aside class="lb-modes">
       <h3>Play</h3>
-      <button class="mode m-quest" id="createBtn" type="button"><b>Create room</b><small>Team quest (solo is fine) or a match with bots</small></button>
+      <button class="mode m-quest" id="createBtn" type="button"><b>Create quest room</b><small>Team quest through 20 levels, solo is fine</small></button>
+      <button class="mode m-pvp" id="createPvpBtn" type="button"><b>Create PvP room</b><small>Brawl on a map: free-for-all or teams, with bots</small></button>
       <div class="lb-join"><input id="codeIn" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button id="joinBtn" type="button" disabled>Join</button></div>
       <h3>Warm up</h3>
       <button class="mode" id="practiceBtn" type="button"><b>Practice</b><small>On this device only, no code</small></button>
@@ -863,7 +866,7 @@ function syncNet() {
   for (const p of roster) if (p.jt > 0 && (p.jt < hjt || (p.jt === hjt && p.id < hid))) { hid = p.id; hjt = p.jt; }
   hostId = hid; iAmHost = hid === Net.id;
   // rules: highest version wins
-  for (const p of roster) { const c = p.pr.cfg; if (!c || typeof c !== 'object') continue; const v = num(c.cv, 0); if (v > cfg.cv || (v === cfg.cv && p.id === hostId && !iAmHost)) { cfg.cv = v; cfg.ph = clamp(c.ph | 0, 0, 2); cfg.mid = c.mid | 0; cfg.mode = c.mode ? 1 : 0; cfg.bots = clamp(c.bots | 0, 0, 4); cfg.goal = clamp(c.goal | 0, 1, 99); cfg.quest = c.quest ? 1 : 0; cfg.qseed = c.qseed | 0; cfg.map = clamp(c.map | 0, 0, MAPS.length - 1); } }
+  for (const p of roster) { const c = p.pr.cfg; if (!c || typeof c !== 'object') continue; const v = num(c.cv, 0); if (v > cfg.cv || (v === cfg.cv && p.id === hostId && !iAmHost)) { cfg.cv = v; cfg.ph = clamp(c.ph | 0, 0, 2); cfg.mid = c.mid | 0; cfg.mode = c.mode ? 1 : 0; cfg.bots = clamp(c.bots | 0, 0, 4); cfg.goal = clamp(c.goal | 0, 1, 99); cfg.quest = c.quest ? 1 : 0; cfg.qseed = c.qseed | 0; cfg.map = clamp(c.map | 0, 0, MAPS.length - 1); cfg.rk = clamp(c.rk | 0, 0, 2); } }
   for (const p of roster) {
     const pr = p.pr;
     if (p.id === hostId && !iAmHost) { const tl = num(pr.tl, null); if (tl !== null && tl !== match.tl) { match.tl = tl; match.left = tl; } }
@@ -886,7 +889,7 @@ function publish() {
   if (!Net.nr) return;
   const me = myEnt(), play = cfg.ph === 1 && myMid === cfg.mid;
   const pack = e => ({ s: [Math.round(e.x), Math.round(e.y), Math.ceil(e.hp), (e.alive ? 1 : 0) | (e.rv > 0 ? 2 : 0) | (e.inv > 0 ? 4 : 0) | (e.slow > 0 ? 8 : 0) | (e.frz > 0 ? 16 : 0) | (e.stn > 0 ? 32 : 0) | (e.guard > 0 ? 64 : 0) | (e.dash > 0 ? 128 : 0) | (e.out ? 256 : 0), Math.round(e.sup * 100)], sh: e.sh.map(o => o.ev), kb: e.kb });
-  const o = { n: prof.name, h: HK.indexOf(prof.hero), tm: prof.team, jt: Net.jt, m: myMid, cfg: { cv: cfg.cv, ph: cfg.ph, mid: cfg.mid, mode: cfg.mode, bots: cfg.bots, goal: cfg.goal, quest: cfg.quest, qseed: cfg.qseed | 0, map: cfg.map | 0 }, s: null, sh: null, kb: null, tl: iAmHost ? Math.max(0, Math.round(match.left)) : null, bots: null };
+  const o = { n: prof.name, h: HK.indexOf(prof.hero), tm: prof.team, jt: Net.jt, m: myMid, cfg: { cv: cfg.cv, ph: cfg.ph, mid: cfg.mid, mode: cfg.mode, bots: cfg.bots, goal: cfg.goal, quest: cfg.quest, qseed: cfg.qseed | 0, map: cfg.map | 0, rk: cfg.rk | 0 }, s: null, sh: null, kb: null, tl: iAmHost ? Math.max(0, Math.round(match.left)) : null, bots: null };
   if (me && play) Object.assign(o, pack(me));
   if (iAmHost && play && cfg.quest) { o.qs = [QS.act, QS.cl, Math.round(QS.t * 10), Math.round(QS.hpx * 10), QS.cg ? 1 : 0]; o.qf = [...ents.values()].filter(e => e.q && e.mine).map(e => [+e.id.slice(1), QK.indexOf(e.hero), e.room, e.boss || 0, pack(e).s, e.sh.map(x => x.ev), e.grade || 0]); }
   else if (iAmHost && play) o.bots = [...ents.values()].filter(e => e.isBot && e.mine).map(e => Object.assign({ i: e.id, n: e.name, h: HK.indexOf(e.hero), tm: e.team }, pack(e)));
@@ -896,10 +899,10 @@ function publish() {
 /* ================= match flow ================= */
 function show(id) { closePick(); for (const s of ['home', 'lobby', 'end', 'menu']) $(s).hidden = s !== id; }
 function goHome(msg) { Net.leave(); ents.clear(); if (cfg.quest) { cfg.quest = 0; setMap(ARENA); } myMid = -1; app.screen = 'home'; app.menu = false; hudOn(false); show('home'); homeMsg = msg || ''; netLine(); }
-async function enterRoom(code) {
+async function enterRoom(code, rk) {
   wakeAudio(); saveProf();
   const ok = await Net.join(code); if (!ok) { homeMsg = 'Could not join that room. Check the code and try again.'; netLine(); return; }
-  ents.clear(); myMid = -1; roster = []; Object.assign(cfg, { cv: 0, ph: 0, mid: 0, mode: 0, bots: code === null ? 3 : 1, goal: 8, quest: 0, map: 0 }); match.tl = null; if (ROWS !== ARENA) setMap(ARENA);
+  ents.clear(); myMid = -1; roster = []; Object.assign(cfg, { cv: 0, ph: 0, mid: 0, mode: 0, bots: rk === 1 ? 0 : code === null ? 3 : 1, goal: 8, quest: 0, map: 0, rk: rk | 0 }); match.tl = null; if (ROWS !== ARENA) setMap(ARENA);
   if (code === null) { Net.id = 'me'; Net.jt = 1; iAmHost = true; hostId = 'me'; cfg.cv = 1; } else { Net.id = null; Net.jt = 0; Net.joinT = performance.now(); iAmHost = false; hostId = null; }
   app.screen = 'lobby'; lobbySig = ''; show('lobby'); hudOn(false);
 }
@@ -2008,10 +2011,12 @@ function lobbyTick() {
   $('lobbyKind').textContent = local ? 'Practice room' : 'Room code'; $('lobbyCode').textContent = local ? 'SOLO' : Net.code.toUpperCase(); $('copyBtn').hidden = local;
   buildVersus(list); ROOMF.list = list; $('stageNote').textContent = (list.length > 4 ? '+' + (list.length - 4) + ' more players' + (cfg.bots ? ' · ' : '') : '') + (cfg.bots ? '+' + cfg.bots + (cfg.bots === 1 ? ' bot' : ' bots') : '');
   { const h = HERO[prof.hero]; $('roomName').textContent = h.name; $('roomRole').textContent = h.role; pipsInto($('roomPips'), h); if (!(window.V3D && V3D.show)) portrait($('roomCv'), prof.hero);
-    $('roomBrief').textContent = local ? 'Practice room: brawl against bots on ' + MAPS[cfg.map | 0].name + '. First to ' + cfg.goal + ' knockouts wins.' : 'Team quest: clear the four rooms on each island, then beat its guardian. Or brawl: first to ' + cfg.goal + ' knockouts on ' + MAPS[cfg.map | 0].name + '.';
+    const qr = cfg.rk === 1; $('roomBrief').textContent = qr ? 'Team quest: clear the four rooms on each island, then beat its guardian. Every player has 8 lives.' : (local ? 'Practice room: brawl against bots on ' : 'PvP: brawl on ') + MAPS[cfg.map | 0].name + (cfg.mode ? ' in teams.' : ', free-for-all.') + ' First to ' + cfg.goal + ' knockouts wins.';
     if (RSEEN.code !== Net.code) { RSEEN.clear(); RSEEN.code = Net.code; RLOG.length = 0; roomLog(local ? 'Practice room opened.' : 'Room ' + Net.code.toUpperCase() + ' opened. Share the code so friends can join.', true); roomLog('Tap Space to guard for half a second; double-tap a direction to dash.'); roomLog('In the quest, HP only comes back in green healing circles and from red slimes.'); }
     const now = new Map(roster.map(p => [p.id, p.name])); for (const [id, n] of now) if (!RSEEN.has(id)) roomLog(n + ' has joined.', true); for (const [id, n] of RSEEN) if (id !== 'code' && !now.has(id)) { roomLog(n + ' has left.', true); RSEEN.delete(id); } for (const [id, n] of now) RSEEN.set(id, n); }
-  $('teamSeg').hidden = !cfg.mode; for (const b of $('teamSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.t === prof.team));
+  const qr2 = cfg.rk === 1; $('questRoomBtn').hidden = cfg.rk === 2; $('startBtn').hidden = qr2; document.querySelector('.wr-rules').hidden = qr2; $('mapNote').hidden = qr2;
+  $('lobbyKind').textContent = qr2 ? (local ? 'Quest room · solo' : 'Quest room code') : local ? 'Practice room' : cfg.rk === 2 ? 'PvP room code' : 'Room code';
+  $('teamSeg').hidden = !cfg.mode || qr2; for (const b of $('teamSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.t === prof.team));
   $('hostBox').hidden = !iAmHost; for (const b of $('modeSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.m === cfg.mode)); for (const b of $('mapSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.p === (cfg.map | 0))); $('mapNote').textContent = 'Map: ' + MAPS[cfg.map | 0].name;
   $('botCount').textContent = 'Bots: ' + cfg.bots;
   $('lobbyNote').textContent = joining ? 'Joining…' : iAmHost ? (local ? 'Practice runs on this device only.' : 'Give the code to anyone who can open this page. They pick Join room and type it in.') : 'Waiting for the host to start the match.';
@@ -2036,10 +2041,10 @@ function netLine() {
 function roomsTick() {
   if (app.screen !== 'home') return; const box = $('openList');
   if (!Net.ns) { if (roomsTick.sig !== 'off') { roomsTick.sig = 'off'; box.innerHTML = '<div class="empty">Room list shows here when the page is opened from Claude while signed in.</div>'; $('openCount').textContent = ''; } return; }
-  const seen = new Map(); for (const p of Net.ns.peers()) { const pr = p.presence; if (!pr || typeof pr.rm !== 'string' || !/^[a-z0-9]{4}$/.test(pr.rm) || (p.isMe && p.sameTab)) continue; if ((pr.ph | 0) !== 0) continue; seen.set(pr.rm, { hn: clean(pr.hn || '') || 'Someone', pc: clamp(pr.pc | 0, 1, 99), ph: pr.ph | 0 }); }
+  const seen = new Map(); for (const p of Net.ns.peers()) { const pr = p.presence; if (!pr || typeof pr.rm !== 'string' || !/^[a-z0-9]{4}$/.test(pr.rm) || (p.isMe && p.sameTab)) continue; if ((pr.ph | 0) !== 0) continue; seen.set(pr.rm, { hn: clean(pr.hn || '') || 'Someone', pc: clamp(pr.pc | 0, 1, 99), ph: pr.ph | 0, rk: pr.rk | 0 }); }
   const sig = JSON.stringify([...seen]); if (sig === roomsTick.sig) return; roomsTick.sig = sig;
   box.textContent = ''; $('openCount').textContent = seen.size ? '· ' + seen.size : ''; $('openMore').textContent = seen.size > 8 ? 'Scroll for ' + (seen.size - 8) + ' more ↓' : ''; if (!seen.size) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'No rooms waiting right now. Create one and share the code.'; box.append(d); }
-  for (const [code, r] of seen) { const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; const n = document.createElement('span'); n.textContent = r.hn + "'s room"; const c = document.createElement('b'); c.textContent = code.toUpperCase(); const s = document.createElement('small'); s.textContent = r.pc + (r.pc === 1 ? ' player' : ' players'); const j = document.createElement('i'); j.textContent = 'Join'; b.append(n, c, s, j); b.setAttribute('aria-label', 'Join ' + r.hn + "'s room " + code.toUpperCase()); b.addEventListener('click', () => enterRoom(code)); box.append(b); }
+  for (const [code, r] of seen) { const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; const n = document.createElement('span'); n.textContent = r.hn + "'s room"; const c = document.createElement('b'); c.textContent = code.toUpperCase(); const s = document.createElement('small'); s.textContent = r.pc + 'P'; s.title = r.pc + (r.pc === 1 ? ' player' : ' players'); const j = document.createElement('i'); j.textContent = 'Join'; if (r.rk) { const tg = document.createElement('u'); tg.textContent = r.rk === 1 ? 'Quest' : 'PvP'; if (r.rk === 2) tg.className = 'pvp'; n.prepend(tg); } b.append(n, c, s, j); b.setAttribute('aria-label', 'Join ' + r.hn + "'s room " + code.toUpperCase()); b.addEventListener('click', () => enterRoom(code)); box.append(b); }
 }
 let uiT = 0, pubT = 0, advT = 0;
 function uiTick(dt) {
@@ -2063,7 +2068,7 @@ function frameBody(ts) {
     if (app.screen === 'play' && cfg.ph === 1 && myMid === cfg.mid && !warming) update(dt);
     app.warm = warming ? wp : null;
     pubT += dt; if (pubT > .075) { pubT = 0; publish(); }
-    advT += dt; if (advT > 1.2) { advT = 0; if (Net.code && iAmHost) Net.lobby({ rm: Net.code, hn: prof.name, pc: roster.length + 1, ph: cfg.ph }); else if (Net.code) Net.lobby({ rm: null }); }
+    advT += dt; if (advT > 1.2) { advT = 0; if (Net.code && iAmHost) Net.lobby({ rm: Net.code, hn: prof.name, pc: roster.length + 1, ph: cfg.ph, rk: cfg.rk | 0 }); else if (Net.code) Net.lobby({ rm: null }); }
   }
   if (app.screen !== 'play') { cam.x += (MW * T / 2 + Math.sin(NOW * .11) * 260 - cam.x) * .02; cam.y += (MH * T / 2 + Math.cos(NOW * .13) * 200 - cam.y) * .02; }
   fxStep(dt); render(dt); uiTick(dt);
@@ -2241,10 +2246,12 @@ function build() {
   pickHero(prof.hero);
 }
 const CODE = 'abcdefghjkmnpqrstuvwxyz23456789';
-$('createBtn').addEventListener('click', () => { homeMsg = ''; if (!Net.ns) { enterRoom(null); return; } let c = ''; for (let i = 0; i < 4; i++) c += CODE[Math.floor(Math.random() * CODE.length)]; enterRoom(c); });
+const newRoom = rk => { homeMsg = ''; if (!Net.ns) { enterRoom(null, rk); return; } let c = ''; for (let i = 0; i < 4; i++) c += CODE[Math.floor(Math.random() * CODE.length)]; enterRoom(c, rk); };
+$('createBtn').addEventListener('click', () => newRoom(1));
+$('createPvpBtn').addEventListener('click', () => newRoom(2));
 $('joinBtn').addEventListener('click', () => { const c = $('codeIn').value.trim().toLowerCase(); if (!/^[a-z0-9]{4}$/.test(c)) { homeMsg = 'Room codes are four letters or digits.'; netLine(); return; } homeMsg = ''; enterRoom(c); });
 $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
-$('practiceBtn').addEventListener('click', () => { homeMsg = ''; enterRoom(null); });
+$('practiceBtn').addEventListener('click', () => { homeMsg = ''; enterRoom(null, 2); });
 
 $('leaveBtn').addEventListener('click', () => goHome()); $('endLeaveBtn').addEventListener('click', () => goHome()); $('quitBtn').addEventListener('click', () => goHome());
 $('copyBtn').addEventListener('click', () => { const b = $('copyBtn'), code = (Net.code || '').toUpperCase(); const done = t => { b.textContent = t; setTimeout(() => b.textContent = 'Copy code', 1600); }; try { navigator.clipboard.writeText(code).then(() => done('Copied'), () => done('Code: ' + code)); } catch (e) { done('Code: ' + code); } });
