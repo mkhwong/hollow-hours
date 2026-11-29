@@ -831,7 +831,7 @@ function applyState(e, s, sh, kb, valid) {
     e.tx = x; e.ty = y;
     if (!e.first && alive && e.alive && hp < e.hp - .5) { e.flash = .1; text(e, e.hp - hp); }
     if (!e.first && e.alive && !alive) deathFx(e);
-    e.hp = hp; e.alive = alive; if (fl & 2) e.rv = .25; e.inv = (fl & 4) ? .2 : 0; e.slow = (fl & 8) ? .2 : 0; e.frz = (fl & 16) ? .2 : 0; e.stn = (fl & 32) ? .2 : 0; if (fl & 64) e.guardV = .25; if (fl & 128) e.dashV = .25; e.sup = clamp(num(s[4], 0) / 100, 0, 1);
+    e.hp = hp; e.alive = alive; if (fl & 2) e.rv = .25; e.inv = (fl & 4) ? .2 : 0; e.slow = (fl & 8) ? .2 : 0; e.frz = (fl & 16) ? .2 : 0; e.stn = (fl & 32) ? .2 : 0; if (fl & 64) e.guardV = .25; if (fl & 128) e.dashV = .25; e.out = !!(fl & 256); e.sup = clamp(num(s[4], 0) / 100, 0, 1);
   }
   if (Array.isArray(sh)) for (const ev of sh) { if (!Array.isArray(ev)) continue; const id = num(ev[0], -1); if (id > e.lastShot) { e.lastShot = id; if (!e.first && cfg.ph === 1) spawnShot(e, ev); } }
   e.kb = (valid && kb && typeof kb === 'object') ? kb : {};
@@ -877,7 +877,7 @@ function syncNet() {
 function publish() {
   if (!Net.nr) return;
   const me = myEnt(), play = cfg.ph === 1 && myMid === cfg.mid;
-  const pack = e => ({ s: [Math.round(e.x), Math.round(e.y), Math.ceil(e.hp), (e.alive ? 1 : 0) | (e.rv > 0 ? 2 : 0) | (e.inv > 0 ? 4 : 0) | (e.slow > 0 ? 8 : 0) | (e.frz > 0 ? 16 : 0) | (e.stn > 0 ? 32 : 0) | (e.guard > 0 ? 64 : 0) | (e.dash > 0 ? 128 : 0), Math.round(e.sup * 100)], sh: e.sh.map(o => o.ev), kb: e.kb });
+  const pack = e => ({ s: [Math.round(e.x), Math.round(e.y), Math.ceil(e.hp), (e.alive ? 1 : 0) | (e.rv > 0 ? 2 : 0) | (e.inv > 0 ? 4 : 0) | (e.slow > 0 ? 8 : 0) | (e.frz > 0 ? 16 : 0) | (e.stn > 0 ? 32 : 0) | (e.guard > 0 ? 64 : 0) | (e.dash > 0 ? 128 : 0) | (e.out ? 256 : 0), Math.round(e.sup * 100)], sh: e.sh.map(o => o.ev), kb: e.kb });
   const o = { n: prof.name, h: HK.indexOf(prof.hero), tm: prof.team, jt: Net.jt, m: myMid, cfg: { cv: cfg.cv, ph: cfg.ph, mid: cfg.mid, mode: cfg.mode, bots: cfg.bots, goal: cfg.goal, quest: cfg.quest, qseed: cfg.qseed | 0, map: cfg.map | 0 }, s: null, sh: null, kb: null, tl: iAmHost ? Math.max(0, Math.round(match.left)) : null, bots: null };
   if (me && play) Object.assign(o, pack(me));
   if (iAmHost && play && cfg.quest) { o.qs = [QS.act, QS.cl, Math.round(QS.t * 10), Math.round(QS.hpx * 10), QS.cg ? 1 : 0]; o.qf = [...ents.values()].filter(e => e.q && e.mine).map(e => [+e.id.slice(1), QK.indexOf(e.hero), e.room, e.boss || 0, pack(e).s, e.sh.map(x => x.ev), e.grade || 0]); }
@@ -1035,7 +1035,7 @@ function hurt(e, dmg, by, kx, ky, knock, slow) {
   e.hp -= dmg; e.lastHit = NOW; e.rv = Math.max(e.rv, .9); e.flash = .18; text(e, dmg);
   const l = Math.hypot(kx, ky) || 1; e.kx += kx / l * knock; e.ky += ky / l * knock; if (slow) e.slow = slow;
   if (e === myEnt()) { G.hurt = 1; G.shake = Math.max(G.shake, .5); sfx('hurt'); }
-  if (e.hp <= 0) { e.hp = 0; e.alive = false; e.respawnT = 3; e.vx = e.vy = 0; e.kb[by] = (e.kb[by] || 0) + 1; deathFx(e); if (e.hero === 'slime') emit(e, 'O', e.x, e.y, 0, slimeCol(e)); }
+  if (e.hp <= 0) { e.hp = 0; e.alive = false; e.respawnT = 3; if (cfg.quest && !e.q && !e.isBot) { e.lives = Math.max(0, (e.lives === undefined ? QLIVES : e.lives) - 1); if (!e.lives) e.out = true; } e.vx = e.vy = 0; e.kb[by] = (e.kb[by] || 0) + 1; deathFx(e); if (e.hero === 'slime') emit(e, 'O', e.x, e.y, 0, slimeCol(e)); }
 }
 function text(e, v) { if (TX.length < 40) TX.push({ x: e.x + rand(-8, 8), y: e.y - 70, v: Math.round(v), life: .7 }); }
 function shards(x, y, cols, n, force) { for (let i = 0; i < n && PT.length < 300; i++) { const a = rand(0, TAU), v = rand(40, force); PT.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: rand(.35, .7), max: .7, s: rand(2.5, 6), c: cols[i % cols.length], rot: rand(0, TAU), vr: rand(-9, 9) }); } }
@@ -1076,7 +1076,7 @@ function botStep(e, dt) {
 
 /* ================= simulation ================= */
 function stepMine(e, dt, mx, my) {
-  if (!e.alive) { e.respawnT -= dt; if (e.respawnT <= 0) respawn(e); return; }
+  if (!e.alive) { if (e.out) return; e.respawnT -= dt; if (e.respawnT <= 0) respawn(e); return; }
   if (e.frz > 0) { e.frz -= dt; mx = my = 0; e.dash = 0; } if (e.stn > 0) e.stn -= dt;
   if (e.haste > 0) { e.haste -= dt; if (Math.random() < dt * 14) glowAt(GL.acid, e.x + rand(-8, 8), e.y - rand(4, 30), 10, .35, -30); }
   e.goo = (e.goo || 0) - dt; const h = HERO[e.hero], sp = (e.spd || h.speed) * (e.slow > 0 ? (e.goo > 0 ? .35 : .55) : 1) * (e.haste > 0 ? 1.45 : 1), px = e.x, py = e.y, dec = Math.pow(.003, dt);
@@ -1167,7 +1167,8 @@ function update(dt) {
   for (let i = FX.length - 1; i >= 0; i--) { FX[i].t += dt; if (FX[i].t >= FX[i].dur) FX.splice(i, 1); }
   // kill feed
   for (const e of ents.values()) { if (e.q) continue; if (e.kbSeen === null) { e.kbSeen = Object.assign({}, e.kb); continue; } for (const id in e.kb) { const v = num(e.kb[id], 0); if (v > (e.kbSeen[id] || 0)) { e.kbSeen[id] = v; feed(id === 'trap' ? 'Spikes' : ents.get(id) ? ents.get(id).name : 'Someone', e.name); } } }
-  if (me) { cam.x += (me.x - cam.x) * Math.min(1, dt * 9); cam.y += (me.y - cam.y) * Math.min(1, dt * 9); }
+  let cf = me; if (me && me.out) { const mate = [...ents.values()].find(o => !o.q && !o.isBot && o.alive); if (mate) cf = mate; }
+  if (cf) { const me = cf; cam.x += (me.x - cam.x) * Math.min(1, dt * 9); cam.y += (me.y - cam.y) * Math.min(1, dt * 9); }
 }
 function fxStep(dt) {
   for (let i = PT.length - 1; i >= 0; i--) { const q = PT[i]; q.life -= dt; if (q.life <= 0) { PT[i] = PT[PT.length - 1]; PT.pop(); continue; } q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 260 * dt; q.rot += q.vr * dt; }
@@ -1544,7 +1545,7 @@ function beginQuest() {
   Object.assign(QS, { cg: false, check: 0, act: -1, cl: 0, t: 0, deaths: 0, done: false, ban: null, boss: null, synced: false, hpx: 1 + .5 * (roster.length) });
   for (const e of [...ents.values()]) { if (e.isBot) ents.delete(e.id); else e.kbSeen = null; }
   prof.team = 0; let me = myEnt(); if (!me) { me = newEnt(Net.id, true); ents.set(Net.id, me); }
-  me.name = prof.name; me.hero = prof.hero; me.team = 0; me.kb = {}; me.sup = 0; me.sh = []; me.first = true; respawn(me);
+  me.name = prof.name; me.hero = prof.hero; me.team = 0; me.kb = {}; me.sup = 0; me.sh = []; me.first = true; me.lives = QLIVES; me.out = false; respawn(me);
   cam.x = me.x; cam.y = me.y; $('feed').textContent = ''; app.screen = 'play'; app.menu = false; show(null); hudOn(true); sfx('go');
   $('goal').textContent = roster.length ? 'Team quest' : 'Quest'; banner('Island 1 of 4', roster.length ? 'Clear the four rooms together, then face the guardian here' : 'Clear the four rooms, then face the guardian here');
 }
@@ -1556,6 +1557,8 @@ async function startQuest() {
   ents.clear(); roster = []; Net.id = 'me'; Net.jt = 1; iAmHost = true; hostId = 'me'; myMid = -1; qPrevMode = 0;
   Object.assign(cfg, { cv: 1, ph: 1, mid: (Math.random() * 1e9) | 0 || 1, mode: 1, bots: 0, goal: 8, quest: 1, qseed: (Math.random() * 1e9) | 0 || 1 }); beginQuest();
 }
+const QLIVES = 8;
+const questOut = () => { const ps = [...ents.values()].filter(e => !e.q && !e.isBot); return ps.length > 0 && ps.every(e => e.out); };
 function questRespawn(e) {
   if (e.q) return;
   const R = QW.rooms[QS.check], h = HERO[e.hero], idle = QS.act < 0 || R.state === 2, hb = hubOf(QS.cl), sx = idle ? hb.x - 3 * T : R.ex, sy = idle ? hb.y : R.ey; if (!e.first) QS.deaths++;
@@ -1570,6 +1573,7 @@ function questFlow(dt) {
   if (!iAmHost) return;
   for (const e of [...ents.values()]) if (e.q) { if (!e.mine) adoptFoe(e); if (!e.alive) { e.deadT = (e.deadT || 0) + dt; if (e.deadT > .4) ents.delete(e.id); } }
   if (QS.done) return;
+  if (questOut()) { QS.done = true; banner('Quest failed', 'Everyone is out of lives'); later(2.2, () => { if (iAmHost && cfg.quest && cfg.ph === 1) setCfg({ ph: 2 }); }); return; }
   const nx = QS.act + 1;
   if (nx < QN && nx <= QS.cl) for (const o of ents.values()) { if (o.q || o.isBot || !o.alive || QW.roomOf[tileOf(o.x) + tileOf(o.y) * MW] !== nx) continue; QS.act = QS.check = nx; QS.cg = false; QW.rooms[nx].state = 1; spawnRoom(QW.rooms[nx]); break; }
   if (QS.act >= QS.cl) {
@@ -1584,8 +1588,8 @@ function questFlow(dt) {
 function questWin() {
   app.screen = 'end'; app.menu = false; hudOn(false);
   const rows = tally().rows.filter(r => !r.bot), falls = rows.reduce((a, r) => a + r.d, 0), team = rows.length > 1;
-  $('endTitle').textContent = 'Quest complete';
-  $('endLine').textContent = 'All 20 levels and four bosses cleared in ' + fmt(QS.t) + (team ? ' by a team of ' + rows.length : ' as ' + HERO[prof.hero].name) + ', with ' + falls + (falls === 1 ? ' fall.' : ' falls.');
+  const lost = questOut(); $('endTitle').textContent = lost ? 'Quest failed' : 'Quest complete';
+  if (lost) $('endLine').textContent = 'Out of lives on level ' + (QS.check + 1) + ' of ' + QN + ' after ' + fmt(QS.t) + '.'; else $('endLine').textContent = 'All 20 levels and four bosses cleared in ' + fmt(QS.t) + (team ? ' by a team of ' + rows.length : ' as ' + HERO[prof.hero].name) + ', with ' + falls + (falls === 1 ? ' fall.' : ' falls.');
   const box = $('endList'); box.textContent = ''; if (team) for (const r of rows) box.append(rowEl(r.name, r.d + (r.d === 1 ? ' fall' : ' falls'), 't0' + (r.id === Net.id ? ' me' : '')));
   $('againBtn').textContent = 'Quest again'; $('againBtn').hidden = !iAmHost; $('backBtn').hidden = !iAmHost || Net.code === null; $('endNote').textContent = iAmHost ? '' : 'Waiting for the host to choose what happens next.';
   show('end'); sfx('go');
@@ -1918,6 +1922,9 @@ function drawStatus(me) { // top-left status panel: portrait, HP / SP / super ba
   ['shield', 'weapon', 'boots'].forEach((gk, i) => { const gx = 152 + i * 31, gy = 46; ctx.fillStyle = '#07060c'; ctx.fillRect(gx - 1.5, gy - 1.5, 30, 30); ctx.fillStyle = 'rgba(58,50,34,.95)'; ctx.fillRect(gx, gy, 27, 27); ctx.strokeStyle = gk === 'shield' && me.guard > 0 ? '#fff' : 'rgba(217,178,95,.8)'; ctx.lineWidth = 1.2; ctx.strokeRect(gx + .6, gy + .6, 25.8, 25.8);
     const im = gearIcon(gk); if (im) ctx.drawImage(im, gx + 2.5, gy + 1, 22, 22); ctx.font = "700 9px 'Saira Semi Condensed','Arial Narrow',sans-serif"; ctx.textAlign = 'right'; ctx.fillStyle = '#07060c'; ctx.fillRect(gx + 16, gy + 17, 11, 10); ctx.fillStyle = '#ffd98a'; ctx.fillText(GEAR[gk].lv, gx + 25.5, gy + 25.5);
     if (gk === 'shield' && NOW < (me.gCd || 0) && !(me.guard > 0)) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(gx, gy, 27, 27 * clamp(((me.gCd || 0) - NOW) / .9, 0, 1)); } });
+  if (cfg.quest) { const lx = 252, ly = 46, lv = me.lives === undefined ? QLIVES : me.lives; ctx.fillStyle = '#07060c'; ctx.fillRect(lx - 1.5, ly - 1.5, 52, 30); ctx.fillStyle = 'rgba(58,26,34,.95)'; ctx.fillRect(lx, ly, 49, 27);
+    ctx.fillStyle = lv > 2 ? '#ff6a7a' : '#ff3b3b'; ctx.beginPath(); ctx.moveTo(lx + 13, ly + 21); ctx.bezierCurveTo(lx + 2, ly + 13, lx + 4, ly + 4, lx + 13, ly + 9); ctx.bezierCurveTo(lx + 22, ly + 4, lx + 24, ly + 13, lx + 13, ly + 21); ctx.fill();
+    ctx.font = "700 14px 'Saira Semi Condensed','Arial Narrow',sans-serif"; ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText('×' + lv, lx + 26, ly + 19); }
   ctx.restore(); ctx.textAlign = 'center';
 }
 const STATP = {};
@@ -1956,7 +1963,7 @@ function hudTick() {
   const me = myEnt();
   if (cfg.quest) { set('clock', fmt(QS.t)); const R = QW.rooms[QS.check]; const line = 'Level ' + (QS.check + 1) + ' / ' + QN + ' · ' + Math.round(QS.cl / QN * 100) + '% clear', sub = QS.act < 0 ? 'Cross a bridge to begin' : R.state === 2 ? (R.i >= QN - 1 ? 'Quest complete' : R.i % 5 === 3 ? 'Seal broken · back to the island' : R.i % 5 === 4 ? 'Step into the portal' : 'Gate open · follow the arrow') : (R.i + 1) % 5 === 0 ? 'Boss room' : (QW.cry[R.i] && !QS.cg ? 'Clear the room and take the crystal' : 'Clear the room') + ' · ' + crystalsGot() + '/' + crystalsAll();
     const key = line + '|' + sub; if (hv.score !== key) { hv.score = key; const s = $('score'); s.textContent = line; const sm = document.createElement('small'); sm.textContent = sub; s.append(sm); }
-    const dead = me && !me.alive; $('respawn').hidden = !dead; if (dead) set('respawnT', 'Back at the room entrance in ' + Math.max(1, Math.ceil(me.respawnT))); return; }
+    const dead = me && !me.alive; $('respawn').hidden = !dead; if (dead) set('respawnT', me.out ? 'Out of lives · watching your team' : 'Back at the room entrance in ' + Math.max(1, Math.ceil(me.respawnT)) + ' · ' + me.lives + (me.lives === 1 ? ' life' : ' lives') + ' left'); return; }
   const t = tally(); set('clock', fmt(match.left));
   let line, sub;
   if (cfg.mode) { line = 'Ember ' + t.tk[0] + ' : ' + t.tk[1] + ' Moon'; sub = 'You are ' + (prof.team ? 'Moon' : 'Ember'); }
