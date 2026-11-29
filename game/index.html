@@ -141,15 +141,28 @@ p{margin:0;line-height:1.4}
 #featRole{grid-column:1;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
 #featName{grid-column:1;font-family:var(--display);font-weight:400;font-size:clamp(34px,5vw,56px);line-height:.95;letter-spacing:.03em}
 #featPips{grid-column:2;grid-row:1/3;align-self:end}
-.lb-info #heroInfo{font-size:13px;line-height:1.45;max-height:46vh;overflow:auto}
+.lb-info #heroInfo{font-size:14px;line-height:1.5}
 .lb-roster{grid-area:roster;min-width:0}
 .lb-roster .heroes{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
 .lb-roster .hero{flex:0 0 auto;width:112px;padding:5px;gap:3px;transition:transform .12s}
 .lb-roster .hero:hover{transform:translateY(-3px)}
 .lb-roster .hero strong{font-size:16px}
 .lb-roster .hero span,.lb-roster .hero .pips{display:none}
+.lb{grid-template-areas:"top top top" "modes stage info" "roster roster gear"}
+.lb-gear{grid-area:gear;min-width:0}
+.gear{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.gitem{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 6px;background:linear-gradient(180deg,rgba(217,178,95,.16),var(--panel) 60%);border:1px solid rgba(217,178,95,.45);transition:transform .12s}
+.gitem:hover,.gitem[aria-pressed="true"]{transform:translateY(-2px);border-color:var(--gold)}
+.gitem svg{width:46px;height:46px}
+.gitem b{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.gitem i{position:absolute;top:4px;right:5px;font-style:normal;font-family:var(--display);font-size:13px;color:#1a120a;background:var(--gold);padding:0 5px;line-height:1.35}
+.gear-note{margin-top:6px;font-size:12px;line-height:1.35;color:var(--dim);min-height:2.7em}
+#featCv{cursor:grab;touch-action:none;pointer-events:auto}
+#featCv:active{cursor:grabbing}
+.lb-feat{pointer-events:none}
+.spin-hint{position:absolute;top:10px;right:12px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);pointer-events:none}
 @media (max-width:900px),(max-height:520px){
-  .lb{height:auto;min-height:0;grid-template-rows:auto;grid-template-columns:minmax(200px,240px) 1fr;grid-template-areas:"top top" "modes stage" "roster roster" "info info";padding:10px 12px;gap:10px 12px}
+  .lb{height:auto;min-height:0;grid-template-rows:auto;grid-template-columns:minmax(200px,240px) 1fr;grid-template-areas:"top top" "modes stage" "roster roster" "gear info";padding:10px 12px;gap:10px 12px}
   .lb-modes,.lb-info{overflow:visible}.lb-info .note{max-height:none}
   .lb-stage{min-height:240px}
   .lb-logo{font-size:26px}.lb-net{display:none}
@@ -157,7 +170,7 @@ p{margin:0;line-height:1.4}
   .lb-roster .hero{width:92px}
 }
 @media (max-width:600px){
-  .lb{grid-template-columns:1fr;grid-template-areas:"top" "stage" "roster" "modes" "info"}
+  .lb{grid-template-columns:1fr;grid-template-areas:"top" "stage" "roster" "gear" "modes" "info"}
   .lb-top{flex-wrap:wrap}.lb-player{margin-left:0;flex:1 1 100%}.lb-player input{width:100%}
   .lb-stage{min-height:300px}
   .lb-feat{grid-template-columns:1fr}#featPips{grid-column:1;grid-row:auto}
@@ -192,16 +205,16 @@ p{margin:0;line-height:1.4}
       <div id="openWrap" hidden><h3>Open rooms</h3><div class="list" id="openList"></div></div>
     </aside>
     <section class="lb-stage" aria-live="polite">
-      <canvas id="featCv" width="520" height="520" aria-hidden="true"></canvas>
+      <canvas id="featCv" width="560" height="560" aria-label="Drag to turn your fighter"></canvas><span class="spin-hint">Drag to turn</span>
       <div class="lb-feat"><span id="featRole"></span><strong id="featName"></strong><div class="pips" id="featPips"></div></div>
     </section>
     <aside class="lb-info">
       <h3>Skills</h3>
       <div id="infoSlot"><div id="heroInfo"></div></div>
-      <h3>Controls</h3>
-      <div class="seg" id="ctlSeg" aria-label="Controls"><button type="button" data-c="0">Modern</button><button type="button" data-c="1">Classic keys</button></div>
-      <p class="note" id="ctlHelp"></p>
+      <div hidden><div class="seg" id="ctlSeg" aria-label="Controls"><button type="button" data-c="0">Modern</button><button type="button" data-c="1">Classic keys</button></div>
+      <p class="note" id="ctlHelp"></p></div>
     </aside>
+    <section class="lb-gear" aria-label="Equipment"><h3>Equipment</h3><div class="gear" id="gearList"></div><p class="gear-note" id="gearNote">Tap an item to see what it does.</p></section>
     <footer class="lb-roster"><h3>Fighters</h3><div id="heroSlot"><div class="heroes" id="heroes"></div></div></footer>
   </div>
 </section>
@@ -1022,7 +1035,7 @@ function update(dt) {
   if (me && me.mine && me.alive && !dbg.auto) { // run and guard share one stamina bar
     if (me.sta === undefined) me.sta = 1; if (me.sta <= 0) me.tired = true; else if (me.sta > .3) me.tired = false;
     const gDown = (keys.guard || sticks.guard != null) && !app.menu && !(me.frz > 0);
-    if (gDown && !me.gHeld && NOW >= (me.gCd || 0) && !me.tired) { me.guardT = .5; me.gCd = NOW + .9; me.sta -= .1; }
+    if (gDown && !me.gHeld && NOW >= (me.gCd || 0) && !me.tired) { me.guardT = gearGuard(); me.gCd = NOW + .9; me.sta -= .1; }
     me.gHeld = gDown; me.guardT = Math.max(0, (me.guardT || 0) - dt);
     const wantG = me.guardT > 0, wantR = (keys.run || keys.dash || sticks.move.run) && ml > .2 && !wantG; let mul = 1; if (me.tired) keys.dash = false;
     if (wantG) { me.guard = .12; me.guardV = .2; mul = .45; }
@@ -1937,6 +1950,7 @@ function frameBody(ts) {
     ctx.textAlign = 'center'; ctx.fillStyle = '#ece3cc'; ctx.font = "700 20px 'Saira Semi Condensed','Arial Narrow',sans-serif"; ctx.fillText('Preparing fighters', W / 2, H / 2 - 18);
     ctx.fillStyle = 'rgba(236,227,204,.18)'; ctx.fillRect(W / 2 - 140, H / 2, 280, 8); ctx.fillStyle = '#ff9a50'; ctx.fillRect(W / 2 - 140, H / 2, 280 * k, 8);
     ctx.font = "600 12px 'Saira Semi Condensed','Arial Narrow',sans-serif"; ctx.fillStyle = 'rgba(236,227,204,.7)'; ctx.fillText(Math.round(k * 100) + '%  ·  drawn once, then the game runs smoothly', W / 2, H / 2 + 28); ctx.restore(); }
+  if (app.screen === 'home' && FEAT.c && window.V3D && V3D.show) { if (!FEAT.drag) FEAT.yaw += dt * .55; portrait(FEAT.c, FEAT.key, { o: FEAT, t: NOW, spin: FEAT.yaw }); }
   if (app.screen !== 'play' && window.V3D && V3D.warm && NOW - (app.homeWarm || 0) > 3) { app.homeWarm = NOW; V3D.warm(warmList().concat(app.screen === 'home' ? [['skel', 0], ['archer', 0], ['ghoul', 0], ['imp', 0]] : []), false); }
 }
 
@@ -2016,7 +2030,7 @@ function portrait(c, key, live, nobg) {
   const v3 = window.V3D && V3D.keys[key];
   const bg = g.createRadialGradient(S / 2, S * .62, 0, S / 2, S * .62, S * .7); bg.addColorStop(0, ({ vesper: '#5a3524', ilwen: '#39405f', bram: '#4a4630', wren: '#2f4a34', tundra: '#2b4a66', tatter: '#4a3327', bracken: '#3a2f4a' })[key] || '#33323f'); bg.addColorStop(1, '#14131c'); g.fillStyle = bg; if (!nobg) g.fillRect(0, 0, S, S);
   if (v3) {
-    g.save(); g.translate(S * .5, S * .9); const k3 = S / 80; g.scale(k3, k3);
+    g.save(); g.translate(S * .5, S * .9); const k3 = S / (c.id === 'featCv' ? 94 : 80); g.scale(k3, k3);
     g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(0, 0, 22, 7, 0, 0, TAU); g.fill();
     const o = live ? live.o : {}; V3D.draw(g, key, { moving: false, step: 0, t: live ? live.t : 1.3, dir: Math.PI / 2 - (live ? live.spin : .45), e: o, hq: c.id === 'featCv' }, 0, false); g.restore(); return;
   }
@@ -2033,11 +2047,29 @@ const CTL_HELP = ["A quick press fires at the nearest target; press and hold to 
   "Classic keys, keyboard only: the arrow keys move you and set your facing. S attacks, D uses your secondary skill and R your super, all aimed where you face, with a little help toward enemies in front of you. Hold a key to see its range before you let go. Double-tap an arrow and keep it held to dash (or hold A); tap Space to guard for half a second, so time it just before a hit lands. Dashing and guarding use the blue SP bar, which refills fastest when you stand still."];
 function setCtl(v, quiet) { prof.ctl = v ? 1 : 0; for (const b of $('ctlSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.c === prof.ctl)); $('ctlHelp').textContent = CTL_HELP[prof.ctl]; if (!quiet) saveProf(); }
 for (const b of $('ctlSeg').children) b.addEventListener('click', () => setCtl(+b.dataset.c));
-const FEAT = { c: null, key: 'vesper' };
-function feature(key) { const h = HERO[key]; if (!FEAT.c) { FEAT.c = $('featCv'); PORTS.push(FEAT); } FEAT.key = key; portrait(FEAT.c, key); $('featName').textContent = h.name; $('featRole').textContent = h.role; const pp = $('featPips'); pp.textContent = '';
+// Equipment: three slots. For now every slot is level 9 and gives exactly today's game feel; higher or lower grades come later.
+const GEAR = {
+  shield: { name: 'Shield', lv: 9, icon: '<svg viewBox="0 0 48 48"><path d="M24 4 40 10v12c0 11-7 18-16 22C15 40 8 33 8 22V10z" fill="#3a3f52" stroke="#07060c" stroke-width="3"/><path d="M24 8 36 12.5v9.5c0 8.5-5.2 14-12 17.4z" fill="#6f7894"/><path d="M24 14v20M15 22h18" stroke="#d9b25f" stroke-width="3"/></svg>',
+    info: lv => 'Space or Guard: block for ' + gearGuard(lv).toFixed(1) + ' s. Higher grades hold the guard longer.' },
+  weapon: { name: 'Weapon', lv: 9, icon: '<svg viewBox="0 0 48 48"><path d="M36 6 42 6 42 12 20 34 14 28z" fill="#c9ced9" stroke="#07060c" stroke-width="3" stroke-linejoin="round"/><path d="M38 9 18 29" stroke="#fff" stroke-width="1.5" opacity=".7"/><path d="M10 26 22 38M16 32l-8 8" stroke="#07060c" stroke-width="7" stroke-linecap="round"/><path d="M10 26 22 38" stroke="#d9b25f" stroke-width="4" stroke-linecap="round"/><path d="M16 32l-8 8" stroke="#7a5233" stroke-width="4" stroke-linecap="round"/></svg>',
+    info: () => 'Standard attack, reload and cooldowns. Higher grades will add damage, speed or shorter cooldowns.' },
+  boots: { name: 'Boots', lv: 9, icon: '<svg viewBox="0 0 48 48"><path d="M14 6h12v20l12 6c3 1.5 4 4 4 7v3H8V30c0-2 2-4 4-5z" fill="#6b4a32" stroke="#07060c" stroke-width="3" stroke-linejoin="round"/><path d="M8 38h34" stroke="#d9b25f" stroke-width="3"/><path d="M14 12h12" stroke="#3d2a1d" stroke-width="3"/><path d="M2 20c5-3 8-3 10 0M0 28c5-3 7-3 9 0" stroke="#bfe4ff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>',
+    info: () => 'Double-tap a direction to dash with a wind trail. Higher grades will change the dash and its effect.' }
+};
+function gearGuard(lv) { return Math.max(.25, .5 + ((lv || GEAR.shield.lv) - 9) * .06); } // level 9 = 0.5 s, today's guard
+function buildGear() { const box = $('gearList'); box.textContent = '';
+  for (const k of ['shield', 'weapon', 'boots']) { const g = GEAR[k], b = document.createElement('button'); b.type = 'button'; b.className = 'gitem'; b.setAttribute('aria-pressed', 'false'); b.innerHTML = g.icon; const n = document.createElement('b'); n.textContent = g.name; const l = document.createElement('i'); l.textContent = 'Lv ' + g.lv; b.append(n, l);
+    b.addEventListener('click', () => { for (const o of box.children) o.setAttribute('aria-pressed', String(o === b)); $('gearNote').textContent = g.name + ' · Lv ' + g.lv + '. ' + g.info(g.lv); }); box.append(b); } }
+const FEAT = { c: null, key: 'vesper', yaw: .45, drag: null };
+function feature(key) { const h = HERO[key]; if (!FEAT.c) { FEAT.c = $('featCv'); PORTS.push(FEAT); } FEAT.key = key; FEAT.yaw = .45; portrait(FEAT.c, key, { o: FEAT, t: NOW, spin: FEAT.yaw }); $('featName').textContent = h.name; $('featRole').textContent = h.role; const pp = $('featPips'); pp.textContent = '';
   ['HP', 'Reach', 'Hit'].forEach((l, i) => { const a = document.createElement('span'); a.textContent = l; const u = document.createElement('u'), f = document.createElement('i'); f.style.setProperty('--n', h.pips[i]); u.append(f); pp.append(a, u); }); }
 function pickHero(key) { prof.hero = key; feature(key); for (const b of $('heroes').children) b.setAttribute('aria-pressed', String(b.dataset.h === key)); const h = HERO[key], box = $('heroInfo'); box.textContent = ''; const a = document.createElement('b'); a.textContent = 'Attack. '; const s = document.createElement('b'); s.textContent = ' Super. '; box.append(a, h.info[0], s, h.info[1]); if (h.info[2]) { const c = document.createElement('b'); c.textContent = ' Secondary. '; box.append(c, h.info[2]); } lobbySig = ''; }
+function featDrag() { const c = $('featCv'); let px = 0;
+  c.addEventListener('pointerdown', e => { FEAT.drag = e.pointerId; px = e.clientX; try { c.setPointerCapture(e.pointerId); } catch (_) {} });
+  c.addEventListener('pointermove', e => { if (FEAT.drag !== e.pointerId) return; FEAT.yaw += (e.clientX - px) * .012; px = e.clientX; });
+  const up = e => { if (FEAT.drag === e.pointerId) FEAT.drag = null; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); }
 function build() {
+  featDrag();
   const box = $('heroes');
   for (const key of HK) {
     const h = HERO[key], b = document.createElement('button'); b.type = 'button'; b.className = 'hero'; b.dataset.h = key; b.id = 'hero-' + key;
@@ -2079,7 +2111,7 @@ function boot(data) {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('hollow-hours-prof') || '{}') || {}; } catch (e) {}
   const src = (data && data.name) ? data : saved;
   prof.name = clean(src.name || '') || 'Wanderer' + Math.floor(rand(10, 99)); if (HERO[src.hero]) prof.hero = src.hero;
-  $('nameIn').value = prof.name; resize(); build(); setCtl(saved.ctl ? 1 : 0, true); netLine(); requestAnimationFrame(frame);
+  $('nameIn').value = prof.name; resize(); build(); buildGear(); setCtl(0, true); netLine(); requestAnimationFrame(frame);
   Net.init().then(netLine);
 }
 window.claude?.hot?.snapshot?.(() => ({ name: prof.name, hero: prof.hero, ctl: prof.ctl }));
@@ -2152,10 +2184,19 @@ try {
   const M = {}; let refH = 0;
   const TAU3 = Math.PI * 2, DIRS = 16, PHS = 8, CCW = 130, CCH = 169, CMAX = 3000, CACHE = new Map(), TMP = document.createElement('canvas'); TMP.width = CCW; TMP.height = CCH;
   const QUEUE = [], QSET = new Set(); let MISS = 0, GATE = false, qTotal = 0, qDone = 0;
+  // Smooth shading across texture seams: the slimmed models split vertices at every seam, which made them look faceted.
+  function smoothNormals(geo) { const P = geo.attributes.position, I = geo.index, n = P.count, acc = new Map(), key = new Array(n), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+    for (let i = 0; i < n; i++) { key[i] = Math.round(P.getX(i) * 2000) + ',' + Math.round(P.getY(i) * 2000) + ',' + Math.round(P.getZ(i) * 2000); if (!acc.has(key[i])) acc.set(key[i], [0, 0, 0]); }
+    const tri = I ? I.count / 3 : n / 3;
+    for (let t = 0; t < tri; t++) { const i0 = I ? I.getX(t * 3) : t * 3, i1 = I ? I.getX(t * 3 + 1) : t * 3 + 1, i2 = I ? I.getX(t * 3 + 2) : t * 3 + 2;
+      a.fromBufferAttribute(P, i0); b.fromBufferAttribute(P, i1); c.fromBufferAttribute(P, i2); e1.subVectors(b, a); e2.subVectors(c, a); e1.cross(e2);
+      for (const i of [i0, i1, i2]) { const v = acc.get(key[i]); v[0] += e1.x; v[1] += e1.y; v[2] += e1.z; } }
+    const N = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const v = acc.get(key[i]), l = Math.hypot(v[0], v[1], v[2]) || 1; N[i * 3] = v[0] / l; N[i * 3 + 1] = v[1] / l; N[i * 3 + 2] = v[2] / l; }
+    geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); }
   async function load(name) {
     const gltf = await new Promise((res, rej) => bytes(GZ[name]).then(b => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(b, '', res, rej), rej));
     const root = new THREE.Group(), m = gltf.scene; root.add(m); root.visible = false; sc.add(root);
-    m.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.frustumCulled = false;
+    m.traverse(o => { if (o.isMesh) { smoothNormals(o.geometry); o.frustumCulled = false;
       if (o.material) { o.material.metalness = Math.min(o.material.metalness ?? 0, .2); o.material.roughness = Math.max(o.material.roughness ?? 1, .55); } } });
     const lock = (LOCK[name] || []).map(n => m.getObjectByName(n)).filter(Boolean).map(o => [o, o.quaternion.clone()]);
     const mix = new THREE.AnimationMixer(m), clip = gltf.animations[0]; mix.clipAction(clip).play(); mix.setTime(clip.duration * .5);
@@ -2199,8 +2240,18 @@ try {
       if (!QUEUE.length) { GATE = false; qTotal = qDone = 0; }
       requestAnimationFrame(pump);
     })();
+    // A second, larger renderer just for the lobby showcase: smooth turning and full detail.
+    const HK2 = 2.6, rh = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+    rh.setPixelRatio(1); rh.setSize(CW * HK2, CH * HK2, false); rh.outputColorSpace = THREE.SRGBColorSpace; rh.toneMapping = THREE.ACESFilmicToneMapping; rh.toneMappingExposure = 1.55;
+    const sil2 = document.createElement('canvas'); sil2.width = CW * HK2; sil2.height = CH * HK2; const sg2 = sil2.getContext('2d');
     window.V3D = {
       keys,
+      show(g, key, yaw, t) { const D = M[key]; if (!D) return false; tintTo(D, 0);
+        D.root.visible = true; D.root.rotation.y = yaw; D.mix.setTime(.5 * D.clip.duration); for (const [o, q] of D.lock) o.quaternion.copy(q); D.hips.position.x = D.h0.x; D.hips.position.z = D.h0.z;
+        const s = refH / D.h * (HEIGHT[key] || 1), br = Math.sin(t * 2.4) * .012; D.root.scale.set(s, s * (1 + br), s); D.root.position.set(0, 0, 0); D.root.updateMatrixWorld(true); rh.render(sc, cam); D.root.visible = false;
+        const W2 = sil2.width, H2 = sil2.height; sg2.globalCompositeOperation = 'copy'; sg2.drawImage(rh.domElement, 0, 0); sg2.globalCompositeOperation = 'source-in'; sg2.fillStyle = '#07060c'; sg2.fillRect(0, 0, W2, H2);
+        const X = -FX * PX, Y = -FY * PX, Wd = CW * PX, Ht = CH * PX, o = .9;
+        g.drawImage(sil2, X - o, Y, Wd, Ht); g.drawImage(sil2, X + o, Y, Wd, Ht); g.drawImage(sil2, X, Y - o, Wd, Ht); g.drawImage(sil2, X, Y + o, Wd, Ht); g.drawImage(rh.domElement, X, Y, Wd, Ht); return true; },
       // list: [[key, grade], ...]; gate: hold play until done
       warm(list, gate) { for (const [key, gr] of list) { if (!GZ[key]) continue; for (let pb = -1; pb < PHS; pb++) for (let db = 0; db < DIRS; db++) { const ck = key + gr + '|' + db + '|' + pb; if (CACHE.has(ck) || QSET.has(ck)) continue; QSET.add(ck); QUEUE.push([key, gr, db, pb]); qTotal++; } }
         if (gate && QUEUE.length) GATE = true; },
@@ -2214,7 +2265,7 @@ try {
       const ph = an.moving ? (((an.step * .7) / (Math.PI * 2)) % 1 + 1) % 1 : .5;
       const X = -FX * PX, Y = -FY * PX, Wd = CW * PX, Ht = CH * PX, swing = D.arms && e.sw > 0;
       const db = ((Math.round(cur / (TAU3 / DIRS)) % DIRS) + DIRS) % DIRS, pb = an.moving ? Math.floor(ph * PHS) % PHS : -1, ck = key + gr + '|' + db + '|' + pb;
-      if (an.hq) { const C2 = renderPose(D, key, gr, db, pb, true, { sw: 0 }, cur, ph); e.m3 = C2.m3; g.drawImage(sil, X - 1.6, Y, Wd, Ht); g.drawImage(sil, X + 1.6, Y, Wd, Ht); g.drawImage(sil, X, Y - 1.6, Wd, Ht); g.drawImage(sil, X, Y + 1.6, Wd, Ht); g.drawImage(r.domElement, X, Y, Wd, Ht); return true; }
+      if (an.hq) { V3D.show(g, key, Math.PI / 2 - dir, an.t || 0); return true; }
       let C = swing ? null : CACHE.get(ck);
       if (!C && !swing && MISS >= 2) { // not drawn yet: borrow the nearest pose already drawn and queue this one
         for (let k = 0; k <= DIRS / 2 && !C; k++) for (const dd of k ? [db + k, db - k] : [db]) { const d2 = ((dd % DIRS) + DIRS) % DIRS; C = CACHE.get(key + gr + '|' + d2 + '|' + pb) || CACHE.get(key + gr + '|' + d2 + '|-1'); if (C) break; }
