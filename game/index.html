@@ -1513,6 +1513,7 @@ function crystalFx(cr) { shards(cr.x, cr.y - 14, ['#58c8f0', '#b8f0ff', '#fff'],
 function banner(text, sub) { QS.ban = { text, sub, t: 2.6 }; }
 const QK = ['ghoul', 'imp', 'dog', 'skel', 'archer', 'slime', 'cinder', 'brute', 'thrower'], MELEE = new Set(['ghoul', 'cinder', 'brute']), RANGED = new Set(['imp', 'thrower']);
 function nearPlayer(e) { let b = null, bd = 1e12; for (const o of ents.values()) { if (o.q || o.isBot || !o.alive) continue; const d = (o.x - e.x) ** 2 + (o.y - e.y) ** 2; if (d < bd) { bd = d; b = o; } } return b; }
+const mobCap = () => 3 * players() - 1; // most monsters a room can hold (slimes not counted)
 function players() { let n = 0; for (const o of ents.values()) if (!o.isBot) n++; return Math.max(1, n); }
 const GRADE = [null, { m: 1.1, tag: 'Enhanced', col: '#ff6a5a' }, { m: 1.25, tag: 'Immortal', col: '#6aa8ff' }];
 function foeInit(e, key, room, boss, grade) {
@@ -1539,10 +1540,11 @@ function spawnRoom(R) {
   const n = R.i + 1, pow = 1 + R.i * .07, old = n <= 4, lv = realm() === 2, kind = (melee, i) => lv ? (melee ? (i % 3 === 2 ? 'brute' : 'cinder') : 'thrower') : old || (n < 10 ? i % 2 === 0 : i % 3 === 0) ? (melee ? 'skel' : 'archer') : (melee ? 'ghoul' : 'imp');
   for (const e of [...ents.values()]) if (e.q && e.hero === 'slime' && e.room < R.i) ents.delete(e.id);
   if (n % 5 === 0) { makeFoe(null, R.cx + (R.col % 2 ? -1 : 1) * 2 * T, R.cy, R, 1, n / 5 + BX());
-    const nm = 3 + n / 5; for (let i = 0; i < nm; i++) { const p = freeSpot(R, 300); makeFoe(lv ? (i % 3 === 2 ? 'thrower' : 'cinder') : i % 3 === 2 ? (n > 10 ? 'imp' : 'archer') : (n > 10 ? 'ghoul' : 'skel'), p[0], p[1], R, pow); } // one wave of minions with the boss; they never come back
+    const nm = Math.min(3 + n / 5, mobCap()); for (let i = 0; i < nm; i++) { const p = freeSpot(R, 300); makeFoe(lv ? (i % 3 === 2 ? 'thrower' : 'cinder') : i % 3 === 2 ? (n > 10 ? 'imp' : 'archer') : (n > 10 ? 'ghoul' : 'skel'), p[0], p[1], R, pow); } // one wave of minions with the boss; they never come back
     { const p = freeSpot(R, 220); while ((QID + 1) % 3) QID++; makeFoe('slime', p[0], p[1], R, 1); }
     banner('Level ' + n + ' · ' + BOSS[n / 5 - 1 + BX()].name, 'Boss fight · ' + nm + ' minions'); sfx('go'); return; }
-  const ng = Math.min(6, 2 + Math.floor(R.i / 3)) + (old ? 1 : 0), ni = Math.min(4, 1 + Math.floor(R.i / 4));
+  let ng = Math.min(6, 2 + Math.floor(R.i / 3)) + (old ? 1 : 0), ni = Math.min(4, 1 + Math.floor(R.i / 4));
+  if (ng + ni > mobCap()) { const c = mobCap(); ni = Math.min(ni, Math.floor(c / 3)); ng = c - ni; } // cap: 3 per player, minus 1
   const pl = players(), pB = Math.min(.25, .03 + .06 * (pl - 1)), pR = Math.min(.5, .1 + .12 * (pl - 1)); // more players, more red (Enhanced) and blue (Immortal) skeletons; blue is always the rarer
   for (let i = 0; i < ng + ni; i++) { const p = freeSpot(R, 280), rr = Math.random(); makeFoe(kind(i < ng, i), p[0], p[1], R, pow, 0, rr < pB ? 2 : rr < pB + pR ? 1 : 0); }
   for (let i = 0; i < 2 + (R.i % 3 === 0 ? 1 : 0); i++) { const p = freeSpot(R, 200); if (i === 0 || Math.random() < .35) while ((QID + 1) % 3) QID++; makeFoe('slime', p[0], p[1], R, 1); } // the first slime in every room is a red healer
