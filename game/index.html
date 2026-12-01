@@ -721,7 +721,7 @@ function moveEnt(e, dx, dy) { const n = Math.max(1, Math.ceil(Math.hypot(dx, dy)
 
 /* ================= fighters ================= */
 const HK = ['vesper', 'ilwen', 'bram', 'wren', 'tundra', 'tatter', 'bracken', 'warden'];
-// Each fighter's element, combat role and handling: rot = turn rate (degrees/s), acc = acceleration (px/s²)
+// Each fighter's element and combat role (rot/acc are kept for reference; movement snaps to the stick)
 const FEEL = {
   wren: { el: 'fire', role: 'Duellist', rot: 330, acc: 950 }, vesper: { el: 'fire', role: 'Assassin', rot: 290, acc: 850 },
   warden: { el: 'water', role: 'Guardian healer', rot: 170, acc: 430 }, tatter: { el: 'water', role: 'Hooker', rot: 230, acc: 620 },
@@ -742,7 +742,7 @@ const HERO = {
   tatter: { name: 'Tatter', role: 'Pirate otter', sec: { t: 'knives', name: 'Knives', cd: 5 }, hp: 120, speed: 212, reload: 1.1, cd: .45, atk: 'o', range: 247, psp: 640, sup: 'S', srange: 370, need: 90, gw: .05, sg: { t: 'wedge', R: 380, w: .05 }, pips: [4, 3, 3],
     info: ['Anchor Toss: flings an anchor on a chain straight ahead and reels it back, hitting every fighter in the line for 18 on the way out and 8 on the way back. The first enemy hit has a 30% chance to be stunned for 1.2 seconds.', 'Reel In: a hook that drags a fighter to you.', 'Homing Knives: spin out two knives that curve out left and right, then home in on the nearest enemy for 28 each and slow it. Ready every 5 seconds.'] },
   bracken: { name: 'Bracken', role: 'Apothecary', sec: { t: 'jars', name: '3 Jars', cd: 8 }, hp: 85, speed: 205, reload: 1.4, cd: .5, atk: 'a', lob: 62, range: 240, psp: 520, sup: 'A', srange: 330, need: 110, gw: .1, sg: { t: 'lob', R: 145 }, pips: [2, 3, 3],
-    info: ['Lobs a potion flask over walls; it bursts where it lands for up to 23 on everyone close.', 'Witchbrew: lobs one huge jar that bursts over a wide area and leaves a bubbling acid pool for 4.5 seconds, burning enemies inside for 10 every half second.', 'Three Jars: lob three flasks at once in a spread, each bursting for up to 19 and gluing everyone caught in sticky goo for 1 second: they move at a third of their speed and attack half as fast. Ready every 8 seconds.'] },
+    info: ['Lobs a potion flask over walls; it bursts where it lands for up to 25 on everyone close.', 'Witchbrew: lobs one huge jar that bursts over a wide area and leaves a bubbling acid pool for 4.5 seconds, burning enemies inside for 10 every half second.', 'Three Jars: lob three flasks at once in a spread, each bursting for up to 19 and gluing everyone caught in sticky goo for 1 second: they move at a third of their speed and attack half as fast. Ready every 8 seconds.'] },
   warden: { name: 'Halden', role: 'Warden', sec: { t: 'roar', name: 'Roar', cd: 9 }, hp: 170, speed: 190, reload: 1.4, cd: .55, atk: 'm', range: 110, psp: 9999, sup: 'G', srange: 150, need: 130, gw: .8, sg: { t: 'self', R: 150 }, pips: [5, 1, 4],
     info: ['Mace Swing: a wide arc for 17; every third swing is a slam for 21 that staggers enemies for 0.3 seconds. Stalwart: his guard lasts 0.25 s longer, and a block in its first moment is perfect: no damage, the shot is hurled back and he gets an ammo back.', 'Sunburst: a golden ring bursts around him, healing him and every ally inside for 40, then glows for 4 seconds healing 5 a second.', 'Taunt Roar: monsters and bots near him must attack him for 5 seconds, enemies close by are slowed, and he takes 20% less damage meanwhile, glowing red. Ready every 9 seconds.'] },
   skel: { name: 'Skeleton', role: 'Pawn', hp: 55, speed: 175, reload: 1.2, cd: 1, atk: 'c', range: 95, psp: 9999, need: 1e9, pips: [0, 0, 0], info: ['', ''] },
@@ -930,7 +930,6 @@ async function enterRoom(code, rk) {
   app.screen = 'lobby'; lobbySig = ''; show('lobby'); hudOn(false);
 }
 function respawn(e) {
-  e.mvx = e.mvy = 0; e.hd = undefined;
   if (cfg.quest) { questRespawn(e); return; }
   const pool = cfg.mode === 1 ? SPAWNS.filter(s => s.side === e.team) : SPAWNS; let best = pool[0], bv = -1;
   for (const s of pool) { let m = 1e9; for (const o of ents.values()) if (o !== e && o.alive && hostile(e.id, e.team, o)) m = Math.min(m, Math.hypot(o.x - s.x, o.y - s.y)); m += rand(0, 180); if (m > bv) { bv = m; best = s; } }
@@ -1027,7 +1026,7 @@ function spawnShot(e, ev) {
     for (const o of ents.values()) { if (!o.mine || !o.alive || hostile(id, team, o) || Math.hypot(o.x - x, o.y - y) > Rr) continue; const mx = o.mhp || HERO[o.hero].hp, was = o.hp; o.hp = Math.min(mx, o.hp + 30); if (TX.length < 40) TX.push({ x: o.x, y: o.y - 74, v: '+' + Math.round(o.hp - was), life: .9 }); }
     FX.push({ x, y, t: 0, dur: .6, R: Rr, ice: true }); glowAt(GL.moon, x, y - 10, Rr * 1.5, .5); glowAt(GL.gold, x, y - 20, 60, .5); for (let i = 0; i < 10; i++) glowAt(GL.gold, x + rand(-Rr, Rr) * .7, y + rand(-Rr, Rr) * .7, 12, .7, -50); sfx('nova', x, y); }
   else if (k === 'U' || k === 'P') { GR.push({ owner: id, team, sx: x, sy: y - 20, tx: clamp(num(ev[5], x), 0, MW * T), ty: clamp(num(ev[6], y), 0, MH * T), t: 0, dur: k === 'U' ? .5 : .7, R: k === 'U' ? 95 : 100, dmg: k === 'U' ? 8 : 6, slow: 0, ice: false, stun: k === 'U', fire: k === 'P' }); sfx('v', x, y); }
-  else if (k === 'a' || k === 'A') { const big = k === 'A'; GR.push({ owner: id, team, sx: x, sy: y, tx: clamp(num(ev[5], x), 0, MW * T), ty: clamp(num(ev[6], y), 0, MH * T), t: 0, dur: big ? .7 : .5, R: big ? 145 : 62, dmg: big ? 12 : 23, slow: 0, ice: false, fire: big, acid: true }); sfx('w', x, y); }
+  else if (k === 'a' || k === 'A') { const big = k === 'A'; GR.push({ owner: id, team, sx: x, sy: y, tx: clamp(num(ev[5], x), 0, MW * T), ty: clamp(num(ev[6], y), 0, MH * T), t: 0, dur: big ? .7 : .5, R: big ? 145 : 62, dmg: big ? 12 : 25, slow: 0, ice: false, fire: big, acid: true }); sfx('w', x, y); }
   else if (k === 'Y') { GR.push({ owner: id, team, sx: x, sy: y - 20, tx: clamp(num(ev[5], x), 0, MW * T), ty: clamp(num(ev[6], y), 0, MH * T), t: 0, dur: .6, R: 150, dmg: 24, slow: 2, ice: true }); sfx('i', x, y); }
   else if (k === 'q') { const tx = num(ev[5], x), ty = num(ev[6], y), d = Math.hypot(tx - x, ty - y), an = Math.atan2(ty - y, tx - x); [-.42, 0, .42].forEach((o, i) => later(i * .09, () => { GR.push({ owner: id, team, sx: x, sy: y - 20, tx: clamp(x + Math.cos(an + o) * d, 0, MW * T), ty: clamp(y + Math.sin(an + o) * d, 0, MH * T), t: 0, dur: .5, R: 62, dmg: 19, slow: 1, ice: false, acid: true, goo: true }); sfx('w', x, y); })); }
   else if (k === 'J') { for (const o of [-.2, 0, .2]) bullet(id, team, x, y, a + o, { sp: 660, dmg: 20, r: 11, range: HERO.ilwen.range, kind: 1, pierce: true }); glowAt(GL.gold, x, y - 30, 44, .2); sfx('i', x, y); sfx('nova', x, y); }
@@ -1123,20 +1122,12 @@ function stepMine(e, dt, mx, my) {
   if (e.frz > 0) { e.frz -= dt; mx = my = 0; e.dash = 0; } if (e.stn > 0) e.stn -= dt;
   if (e.haste > 0) { e.haste -= dt; if (Math.random() < dt * 14) glowAt(GL.acid, e.x + rand(-8, 8), e.y - rand(4, 30), 10, .35, -30); }
   e.goo = (e.goo || 0) - dt; const h = HERO[e.hero], sp = (e.spd || h.speed) * (e.slow > 0 ? (e.goo > 0 ? .35 : .55) : 1) * (e.haste > 0 ? 1.45 : 1), px = e.x, py = e.y, dec = Math.pow(.003, dt);
-  const fl = FEEL[e.hero];
-  if (fl && !e.q && !e.leap) { // turn toward the stick at the fighter's turn rate and build up speed, instead of snapping
-    const ml = Math.hypot(mx, my), wa = Math.atan2(my, mx); if (e.hd === undefined) { e.hd = ml > .05 ? wa : 0; e.mvx = e.mvy = 0; }
-    let tx = 0, ty = 0;
-    if (ml > .05) { let d = Math.atan2(Math.sin(wa - e.hd), Math.cos(wa - e.hd)); const st = fl.rot * Math.PI / 180 * dt * (e.dash > 0 ? .8 : 1); e.hd += Math.max(-st, Math.min(st, d)); d = Math.atan2(Math.sin(wa - e.hd), Math.cos(wa - e.hd)); const f = Math.max(0, Math.cos(d)) ** .7; tx = Math.cos(e.hd) * ml * sp * f; ty = Math.sin(e.hd) * ml * sp * f; }
-    const dvx = tx - e.mvx, dvy = ty - e.mvy, dl = Math.hypot(dvx, dvy), a = fl.acc * (ml > .05 ? 1 : 1.7) * dt; // braking is quicker than speeding up
-    if (dl <= a) { e.mvx = tx; e.mvy = ty; } else { e.mvx += dvx / dl * a; e.mvy += dvy / dl * a; }
-    moveEnt(e, (e.mvx + e.kx) * dt, (e.mvy + e.ky) * dt); }
-  else moveEnt(e, (mx * sp + e.kx) * dt, (my * sp + e.ky) * dt);
+  moveEnt(e, (mx * sp + e.kx) * dt, (my * sp + e.ky) * dt);
   e.kx *= dec; e.ky *= dec;
   if (IC.length && !e.leap) for (const c of IC) { if (!iceFoe(c, e.id, e.team)) continue; const dx = e.x - c.x, dy = e.y - c.y, d = Math.hypot(dx, dy) || 1, pd = Math.hypot(px - c.x, py - c.y);
     if (pd >= c.R && d < c.R + e.r) { e.x = c.x + dx / d * (c.R + e.r); e.y = c.y + dy / d * (c.R + e.r); collide(e); }
     else if (pd < c.R && d > c.R - e.r) { const k = Math.max(0, c.R - e.r); e.x = c.x + dx / d * k; e.y = c.y + dy / d * k; collide(e); } }
-  e.vx = (e.x - px) / dt; e.vy = (e.y - py) / dt; e.tx = e.x; e.ty = e.y; if (e.mvx !== undefined && Math.hypot(e.vx, e.vy) < Math.hypot(e.mvx, e.mvy) * .5) { e.mvx = e.vx; e.mvy = e.vy; }
+  e.vx = (e.x - px) / dt; e.vy = (e.y - py) / dt; e.tx = e.x; e.ty = e.y;
   e.cd -= e.goo > 0 ? dt * .5 : dt; e.inv -= dt; e.rv -= dt; e.slow -= dt; e.scd = (e.scd || 0) - dt; e.guard = (e.guard || 0) - dt; e.dash = (e.dash || 0) - dt;
   if (e.ammo < 3) e.ammo = Math.min(3, e.ammo + dt / (h.reload * (e === myEnt() ? 1 - gearQ('weapon') * .02 : 1)));
   if (!e.q && !cfg.quest && NOW - e.lastHit > 5 && e.hp < h.hp) e.hp = Math.min(h.hp, e.hp + 4 * dt);
@@ -2331,7 +2322,7 @@ function buildGear() { const box = $('gearList'); box.textContent = '';
   const rg = $('roomGear'); rg.textContent = ''; for (const k of ['shield', 'weapon', 'boots']) { const g = GEAR[k], d = document.createElement('div'); d.className = 'gcard'; d.innerHTML = g.icon; const n = document.createElement('b'); n.textContent = g.name; const l = document.createElement('i'); l.textContent = 'Level ' + g.lv; const t = document.createElement('small'); t.textContent = g.info(g.lv); d.append(n, l, t); rg.append(d); } }
 const FEAT = { c: null, key: 'vesper', yaw: .45, drag: null };
 function feature(key) { const h = HERO[key]; if (!FEAT.c) { FEAT.c = $('featCv'); PORTS.push(FEAT); } FEAT.key = key; FEAT.yaw = .45; portrait(FEAT.c, key, { o: FEAT, t: NOW, spin: FEAT.yaw }); $('featName').textContent = h.name; const fe = FEEL[key]; $('featRole').textContent = fe ? ELEM[fe.el][0] + ' · ' + fe.role : h.role; $('featRole').style.color = fe ? ELEM[fe.el][1] : ''; const pp = $('featPips'); pp.textContent = '';
-  ['HP', 'Reach', 'Hit', 'Turn'].forEach((l, i) => { const a = document.createElement('span'); a.textContent = l; const u = document.createElement('u'), f = document.createElement('i'); f.style.setProperty('--n', i < 3 ? h.pips[i] : FEEL[key] ? Math.round((FEEL[key].rot - 120) / 210 * 4 + 1) : 3); u.append(f); pp.append(a, u); }); }
+  ['HP', 'Reach', 'Hit'].forEach((l, i) => { const a = document.createElement('span'); a.textContent = l; const u = document.createElement('u'), f = document.createElement('i'); f.style.setProperty('--n', h.pips[i]); u.append(f); pp.append(a, u); }); }
 const SKL = {
   vesper: [['Burst Fire', 'fires four quick rounds in a tight line.'], ['Stun Grenade', 'lob a flashbang that stuns everyone caught for 1.3 s.'], ['Soul Grenade', 'lob a big blast over walls.']],
   ilwen: [['Moon Bolt', 'one heavy bolt that passes through fighters.'], ['Triple Bolt', 'three piercing moon bolts in a fan.'], ['Moonfall', 'a ring that throws back and slows everyone close.']],
